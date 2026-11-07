@@ -1,0 +1,8 @@
+{
+  "id": "chatcmpl-1",
+  "object": "chat.completion",
+  "model": "qwen-moderation",
+  "choices": [
+    { "index": 0, "message": { "role": "assistant", "content": "fine" }, "finish_reason": "stop" }
+  ]
+}

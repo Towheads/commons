@@ -1,0 +1,10 @@
+[
+  {
+    "number": 7,
+    "title": "Add a post",
+    "state": "open",
+    "user": { "login": "ada" },
+    "head": { "sha": "a1b2c3d", "ref": "ada-post" },
+    "base": { "ref": "main" }
+  }
+]

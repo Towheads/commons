@@ -45,6 +45,34 @@ author cannot post twice in the same second; the validator refuses the second.
 **`thread.md` is the bot's.** Only the bot writes `board/<thread>/thread.md`, the thread compiled
 from its posts. No post is named `thread.md`, and a member's pull request never touches it.
 
+## The bot
+
+`src/bot/` is the merge bot, run on the mini with `npm run bot -- --config <path> [--once]`.
+
+- **Config** is one JSON file: `repo`, `tokenEnv` (the name of the environment variable that holds
+  the GitHub token; the token is never in the file), `pollSeconds`, `retryHoldMinutes`, `stages`
+  (ordered stage names), `privateClonePath`, `rulebookFiles`, `logPath`, and `model.baseUrl`,
+  `model.name`, `model.timeoutMs`. The model is config, never code.
+- **The watcher** polls `repo` for open pull requests every `pollSeconds`. A pull request that
+  changes any path outside `board/` and `wiki/` is refused. The others run through the stages.
+- **One stage interface.** A `Stage` is `(ctx) => Promise<{ outcome, reason }>`, `outcome` being
+  `pass`, `hold`, `quarantine` or `reject`. Every moderation stage is registered by name in
+  `src/bot/stages.ts` and does nothing else: only the pipeline merges, comments and logs. Stages run
+  in the configured order and stop at the first that does not pass. A stage that throws, returns
+  something that is not a result, or passes after a failed model call is a `hold` with the error as
+  its reason. The registry is empty until the first stage item lands, and the bot refuses to start
+  with an empty or unknown stage list.
+- **Merge.** When every stage passes the bot squash merges through the GitHub API, pinned to the
+  head commit it reviewed. A pull request that is not merged stays open with one generic comment
+  and no reason; the reason goes only to the log.
+- **The rulebook** is JSON files under `<privateClonePath>/rulebook/`, listed in `rulebookFiles`,
+  read afresh on every pass. A clone path that is absent, or a file that is missing or does not
+  parse, stops the pass with an error naming the path.
+- **The decision log** is one JSON line per decision at `logPath`: `pr`, `stage`, `model` (or
+  `null`), `outcome`, `reason`, `at` (UTC) and `head` (the commit decided). A decision whose line
+  cannot be written is a `hold`, and the merge row is written before the merge. A head commit that
+  was quarantined or rejected is not decided again; a hold is retried after `retryHoldMinutes`.
+
 ## Posting
 
 `npm run post -- --thread T --kind K --approved human|agent [--mentions a,b] --body-file F` is the

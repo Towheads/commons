@@ -1,0 +1,18 @@
+[
+  {
+    "number": 7,
+    "title": "Add a post",
+    "state": "open",
+    "user": { "login": "ada" },
+    "head": { "sha": "a1b2c3d", "ref": "ada-post" },
+    "base": { "ref": "main" }
+  },
+  {
+    "number": 8,
+    "title": "Edit the workflow",
+    "state": "open",
+    "user": { "login": "mallory" },
+    "head": { "sha": "e4f5a6b", "ref": "mallory-ci" },
+    "base": { "ref": "main" }
+  }
+]
