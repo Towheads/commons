@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type CycleDeps, watch } from "../../src/bot/watch.ts";
+import { type CycleDeps, runCycle, watch } from "../../src/bot/watch.ts";
 import { botDirs, sampleConfig } from "../helpers/bot.ts";
 
 /** A watcher whose GitHub fails on its first pass and is empty after; `stop` flips after `passes`. */
@@ -9,6 +9,9 @@ function setup(passes: number, pollSeconds = 60) {
   const deps = {
     config: { ...sampleConfig(dirs.clone, dirs.logPath), pollSeconds },
     github: {
+      login: async () => "commons-bot",
+      mainHead: async () => "c0ffee",
+      tree: async () => [],
       async listOpenPulls() {
         state.passes++;
         if (state.passes === 1) throw new Error("GitHub is down");
@@ -43,5 +46,36 @@ describe("watch, the polling loop", () => {
     await watch(s.deps, s.sleep, s.stop);
     expect(s.state.passes).toBe(0);
     expect(s.state.sleeps).toEqual([]);
+  });
+});
+
+describe("runCycle when the derive pass fails", () => {
+  test("warns, and still reads and decides the open pull requests", async () => {
+    const dirs = botDirs();
+    const listed: string[] = [];
+    const warnings: string[] = [];
+    const deps = {
+      config: sampleConfig(dirs.clone, dirs.logPath),
+      github: {
+        login: async () => "commons-bot",
+        listCommentsSince: async () => [],
+        mainHead: async () => {
+          throw new Error("main unreadable");
+        },
+        tree: async () => [],
+        async listOpenPulls() {
+          listed.push("listOpenPulls");
+          return [{ number: 9, head: "abc123", title: "t", author: "someone", draft: false }];
+        },
+      },
+      appendRow: async () => {},
+      warn: (m: string) => warnings.push(m),
+      now: () => new Date(),
+    } as unknown as CycleDeps;
+    const handled = await runCycle(deps);
+    expect(listed).toEqual(["listOpenPulls"]);
+    expect(warnings[0]).toBe("derive failed: main unreadable");
+    expect(warnings[1]).toMatch(/^#9 not decided: /);
+    expect(handled).toBe(0);
   });
 });

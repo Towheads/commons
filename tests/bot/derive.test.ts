@@ -1,0 +1,111 @@
+import { readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { describe, expect, test } from "vitest";
+import { derive } from "../../src/bot/derive.ts";
+import { compileThread } from "../../src/bot/thread.ts";
+import { fakeGithub, post, postPath } from "../helpers/derive.ts";
+
+const P1 = postPath("ada", "2026-11-07T07:10:00Z");
+const P2 = postPath("bo", "2026-11-07T08:00:00Z");
+const T = "board/hello/thread.md";
+const files: Record<string, string> = {
+  [P1]: post("ada", "2026-11-07T07:10:00Z", "First."),
+  [P2]: post("bo", "2026-11-07T08:00:00Z", "Second."),
+};
+const compiled = compileThread("hello", [
+  { path: P1, text: files[P1] ?? "" },
+  { path: P2, text: files[P2] ?? "" },
+]);
+const scratch = () => readdirSync(tmpdir()).filter((n) => n.startsWith("commons-derive-"));
+
+describe("derive, the thread files", () => {
+  test("opens a pull request that writes thread.md from every post, and logs it", async () => {
+    const f = fakeGithub(files);
+    await derive(f.deps, [], "commons-bot");
+    expect(f.writes).toEqual([
+      "branch bot/thread-hello",
+      `put bot/thread-hello ${T}`,
+      "pull bot/thread-hello",
+    ]);
+    expect(f.put.get(T)).toBe(compiled);
+    expect(f.rows).toHaveLength(1);
+    expect(f.rows[0]).toMatchObject({ pr: 0, stage: "thread", outcome: "pass", model: null });
+    expect(f.warnings).toEqual([]);
+  });
+  test("rewrites a thread.md that no longer matches the posts", async () => {
+    const f = fakeGithub({ ...files, [T]: "stale\n" });
+    await derive(f.deps, [], "commons-bot");
+    expect(f.put.get(T)).toBe(compiled);
+  });
+  test("writes nothing when thread.md already is what the posts compile to", async () => {
+    const f = fakeGithub({ ...files, [T]: compiled });
+    await derive(f.deps, [], "commons-bot");
+    expect(f.writes).toEqual([]);
+    expect(f.rows).toEqual([]);
+  });
+  test("does not open the same pull request again on the next pass", async () => {
+    const f = fakeGithub(files);
+    await derive(f.deps, [], "commons-bot");
+    const again = fakeGithub(files);
+    await derive(again.deps, f.rows, "commons-bot");
+    expect(again.writes).toEqual([]);
+  });
+  test("leaves thread.md unchanged and logs an error row naming the file when a post fails validation", async () => {
+    const bad = { ...files, [P2]: "no front matter here\n", [T]: "stale\n" };
+    const f = fakeGithub(bad);
+    await derive(f.deps, [], "commons-bot");
+    expect(f.writes).toEqual([]);
+    expect(f.rows).toHaveLength(1);
+    expect(f.rows[0]).toMatchObject({ pr: 0, stage: "thread", outcome: "reject" });
+    expect(f.rows[0]?.reason).toContain(P2);
+  });
+  test("names every failing file, one row each, and logs them once", async () => {
+    const bad = { ...files, [P1]: "x\n", [P2]: "y\n" };
+    const f = fakeGithub(bad);
+    await derive(f.deps, [], "commons-bot");
+    expect(f.rows.map((r) => r.reason.split(":")[0])).toEqual([P1, P2]);
+    const again = fakeGithub(bad);
+    await derive(again.deps, f.rows, "commons-bot");
+    expect(again.rows).toEqual([]);
+  });
+  test("a bad post in one thread does not stop another thread's file", async () => {
+    const other = postPath("cy", "2026-11-07T09:00:00Z", "dune");
+    const f = fakeGithub({
+      ...files,
+      [P2]: "bad\n",
+      [other]: post("cy", "2026-11-07T09:00:00Z", "Dune post.", {}, "dune"),
+    });
+    await derive(f.deps, [], "commons-bot");
+    expect(f.writes).toContain("put bot/thread-dune board/dune/thread.md");
+    expect(f.writes.some((w) => w.includes("thread-hello"))).toBe(false);
+  });
+  test("a fixed post is built afresh, because the thread's tree changed", async () => {
+    const bad = fakeGithub({ ...files, [P2]: "bad\n" });
+    await derive(bad.deps, [], "commons-bot");
+    const fixed = fakeGithub(files);
+    await derive(fixed.deps, bad.rows, "commons-bot");
+    expect(fixed.put.get(T)).toBe(compiled);
+  });
+  test("a post that duplicates another thread's filename is a bad post", async () => {
+    const dup = "board/dune/20261107T071000Z-ada.md";
+    const f = fakeGithub({
+      ...files,
+      [dup]: post("ada", "2026-11-07T07:10:00Z", "Same second.", {}, "dune"),
+    });
+    await derive(f.deps, [], "commons-bot");
+    expect(f.rows.some((r) => r.outcome === "reject" && r.reason.includes("same filename"))).toBe(
+      true,
+    );
+  });
+  test("removes its scratch folder, after a pass and after a failing one", async () => {
+    const before = scratch();
+    await derive(fakeGithub(files).deps, [], "commons-bot");
+    const broken = fakeGithub(files);
+    broken.github.openBranchPull = async () => {
+      throw new Error("GitHub is down");
+    };
+    await derive(broken.deps, [], "commons-bot");
+    expect(broken.warnings[0]).toContain("GitHub is down");
+    expect(scratch()).toEqual(before);
+  });
+});

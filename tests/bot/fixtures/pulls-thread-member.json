@@ -1,0 +1,17 @@
+[
+  {
+    "number": 8,
+    "title": "Edit thread",
+    "state": "open",
+    "user": {
+      "login": "ada"
+    },
+    "head": {
+      "sha": "d1d1d1d",
+      "ref": "ada-thread"
+    },
+    "base": {
+      "ref": "main"
+    }
+  }
+]

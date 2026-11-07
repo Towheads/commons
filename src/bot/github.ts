@@ -1,6 +1,8 @@
+import { type BoardGithub, boardApi } from "./github-board.ts";
+import { GithubError, type Json, rec, text } from "./github-util.ts";
 import type { IssueComment, PullFile, PullInfo, PullSummary, RepoReader } from "./types.ts";
 
-export interface Github extends RepoReader {
+export interface Github extends BoardGithub, RepoReader {
   listOpenPulls(): Promise<PullSummary[]>;
   listFiles(pr: number): Promise<PullFile[]>;
   hasComment(pr: number, marker: string): Promise<boolean>;
@@ -20,13 +22,6 @@ export interface Github extends RepoReader {
   closePull(pr: number): Promise<void>;
 }
 
-type Json = Record<string, unknown>;
-
-function rec(v: unknown): Json {
-  if (typeof v !== "object" || v === null) throw new Error("GitHub reply: expected an object");
-  return v as Json;
-}
-
 function pullSummary(p: Json): PullSummary {
   return {
     number: Number(p["number"]),
@@ -34,12 +29,6 @@ function pullSummary(p: Json): PullSummary {
     title: text(p, "title"),
     author: text(rec(p["user"]), "login"),
   };
-}
-
-function text(o: Json, key: string): string {
-  const v = o[key];
-  if (typeof v !== "string") throw new Error(`GitHub reply: ${key} is not a string`);
-  return v;
 }
 
 const PAGE = 100;
@@ -60,7 +49,7 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     });
     if (!res.ok) {
       const detail = (await res.text().catch(() => "")).slice(0, 200);
-      throw new Error(`GitHub ${method} ${path}: HTTP ${res.status} ${detail}`);
+      throw new GithubError(`GitHub ${method} ${path}: HTTP ${res.status} ${detail}`, res.status);
     }
     return res.status === 204 ? undefined : res.json();
   }
@@ -77,9 +66,11 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     return all;
   }
 
+  const io = { request, paged, fetchFn, token };
   const blobs = new Map<string, string>();
 
   return {
+    ...boardApi(io),
     async blob(sha) {
       const known = blobs.get(sha);
       if (known !== undefined) return known;
