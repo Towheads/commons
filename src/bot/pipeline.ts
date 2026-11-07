@@ -1,12 +1,13 @@
-import type {
-  ChatMessage,
-  Decision,
-  DecisionRow,
-  ModelClient,
-  NamedStage,
-  Outcome,
-  PullContext,
-  StageResult,
+import {
+  type ChatMessage,
+  type Decision,
+  type DecisionRow,
+  type ModelClient,
+  type NamedStage,
+  OUTCOMES,
+  type Outcome,
+  type PullContext,
+  type StageResult,
 } from "./types.ts";
 
 export interface PipelineDeps {
@@ -18,8 +19,6 @@ export interface PipelineDeps {
 export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
-
-const OUTCOMES: readonly unknown[] = ["pass", "hold", "quarantine", "reject"];
 
 /** A client for one stage that remembers whether it was called and whether a call failed. */
 function track(inner: ModelClient) {
@@ -42,7 +41,7 @@ function track(inner: ModelClient) {
 function valid(r: unknown): r is StageResult {
   if (typeof r !== "object" || r === null) return false;
   const o = r as Record<string, unknown>;
-  return OUTCOMES.includes(o["outcome"]) && typeof o["reason"] === "string";
+  return (OUTCOMES as readonly unknown[]).includes(o["outcome"]) && typeof o["reason"] === "string";
 }
 
 /**

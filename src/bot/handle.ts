@@ -48,9 +48,15 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
       outcome: "reject",
       reason: `paths outside board/ and wiki/: ${outside.join(", ")}`,
     };
-    await deps
-      .appendRow(row("scope", decision))
-      .catch((e) => deps.warn(`log write failed: ${errorText(e)}`));
+    try {
+      await deps.appendRow(row("scope", decision));
+    } catch (e) {
+      decision = {
+        stage: "scope",
+        outcome: "hold",
+        reason: `decision log write failed: ${errorText(e)}`,
+      };
+    }
   } else {
     decision = await runPipeline(deps.stages, { ...pull, files, rulebook: deps.rulebook }, deps);
     if (decision.outcome === "pass") decision = await merge(deps, pull, row);

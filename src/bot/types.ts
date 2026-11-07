@@ -1,4 +1,6 @@
-export type Outcome = "pass" | "hold" | "quarantine" | "reject";
+/** The one statement of the outcome set; the type, the validators and the tests all derive from it. */
+export const OUTCOMES = ["pass", "hold", "quarantine", "reject"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
 
 export interface StageResult {
   outcome: Outcome;

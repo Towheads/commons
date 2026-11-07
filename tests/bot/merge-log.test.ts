@@ -47,3 +47,22 @@ describe("the merge row", () => {
     expect(s.events).toEqual(["row first pass", "comment"]);
   });
 });
+
+describe("the scope refusal's row", () => {
+  const outside = { path: ".github/x.yml" };
+  test("is a reject when its row is written", async () => {
+    const s = setup(undefined);
+    s.deps.github.listFiles = async () => [outside];
+    const d = await handlePull(s.deps, pull);
+    expect(d).toMatchObject({ stage: "scope", outcome: "reject" });
+    expect(s.events).toEqual(["row scope reject", "comment"]);
+  });
+  test("is a hold, not a reject, when its row cannot be written", async () => {
+    const s = setup("scope");
+    s.deps.github.listFiles = async () => [outside];
+    const d = await handlePull(s.deps, pull);
+    expect(d).toMatchObject({ stage: "scope", outcome: "hold" });
+    expect(d.reason).toContain("disk full");
+    expect(s.events).toEqual(["comment"]);
+  });
+});

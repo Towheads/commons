@@ -1,12 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { runPipeline } from "../../src/bot/pipeline.ts";
-import type {
-  DecisionRow,
-  ModelClient,
-  NamedStage,
-  Outcome,
-  Stage,
-  StageResult,
+import {
+  type DecisionRow,
+  type ModelClient,
+  type NamedStage,
+  OUTCOMES,
+  type Outcome,
+  type Stage,
+  type StageResult,
 } from "../../src/bot/types.ts";
 
 const pull = { number: 7, head: "abc", title: "t", author: "ada", files: [], rulebook: {} };
@@ -33,11 +34,18 @@ const named = (...stages: [string, Stage][]): NamedStage[] =>
   stages.map(([name, run]) => ({ name, run }));
 
 describe("the stages run in order and stop at the first that does not pass", () => {
-  const verdicts: Outcome[] = ["hold", "quarantine", "reject"];
+  // Typed over every Outcome: an outcome added to the type with no entry here fails the type check,
+  // and the table below is driven by the outcome list itself, so it gets a row at every position.
+  const stops: Record<Outcome, boolean> = {
+    pass: false,
+    hold: true,
+    quarantine: true,
+    reject: true,
+  };
   const positions = [0, 1, 2];
   for (const at of positions) {
-    for (const outcome of verdicts) {
-      test(`${outcome} at position ${at} decides, and later stages do not run`, async () => {
+    for (const outcome of OUTCOMES) {
+      test(`${outcome} at position ${at} ${stops[outcome] ? "decides, and later stages do not run" : "lets every stage run"}`, async () => {
         const ran: string[] = [];
         const stages = named(
           ...[0, 1, 2].map((i): [string, Stage] => [
@@ -50,15 +58,31 @@ describe("the stages run in order and stop at the first that does not pass", () 
         );
         const { rows, deps } = setup();
         const decision = await runPipeline(stages, pull, deps);
-        expect(decision).toEqual({ stage: `s${at}`, outcome, reason: `says ${outcome}` });
-        expect(ran).toEqual(["s0", "s1", "s2"].slice(0, at + 1));
-        expect(rows.map((r) => [r.stage, r.outcome])).toEqual([
-          ...["s0", "s1", "s2"].slice(0, at).map((s) => [s, "pass"]),
-          [`s${at}`, outcome],
-        ]);
+        const reached = stops[outcome] ? at + 1 : 3;
+        expect(ran).toEqual(["s0", "s1", "s2"].slice(0, reached));
+        expect(rows.map((r) => r.stage)).toEqual(["s0", "s1", "s2"].slice(0, reached));
+        expect(rows[at]?.outcome).toBe(outcome);
+        if (stops[outcome]) {
+          expect(decision).toEqual({ stage: `s${at}`, outcome, reason: `says ${outcome}` });
+        } else {
+          expect(decision.outcome).toBe("pass");
+        }
       });
     }
   }
+  test("a stage's context holds the pull request, rulebook and model, and no merge, comment or log handle", async () => {
+    let keys: string[] = [];
+    let modelKeys: string[] = [];
+    const spy: Stage = async (ctx) => {
+      keys = Object.keys(ctx).sort();
+      modelKeys = Object.keys(ctx.model).sort();
+      return { outcome: "pass", reason: "seen" };
+    };
+    const { deps } = setup();
+    await runPipeline(named(["spy", spy]), pull, deps);
+    expect(keys).toEqual(["author", "files", "head", "model", "number", "rulebook", "title"]);
+    expect(modelKeys).toEqual(["chat", "name"]);
+  });
   test("all pass is a pass with one row per stage", async () => {
     const { rows, deps } = setup();
     const d = await runPipeline(named(["a", says("pass")], ["b", says("pass")]), pull, deps);

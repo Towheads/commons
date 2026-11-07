@@ -1,7 +1,5 @@
 import { appendFile, readFile } from "node:fs/promises";
-import type { DecisionRow, Outcome } from "./types.ts";
-
-const OUTCOMES: readonly string[] = ["pass", "hold", "quarantine", "reject"];
+import { type DecisionRow, OUTCOMES, type Outcome } from "./types.ts";
 
 /** Appends one JSON line. A line that cannot be written throws, and the caller holds. */
 export async function appendRow(path: string, row: DecisionRow): Promise<void> {
@@ -16,7 +14,7 @@ function isRow(v: unknown): v is DecisionRow {
     typeof r["stage"] === "string" &&
     (r["model"] === null || typeof r["model"] === "string") &&
     typeof r["outcome"] === "string" &&
-    OUTCOMES.includes(r["outcome"]) &&
+    (OUTCOMES as readonly unknown[]).includes(r["outcome"]) &&
     typeof r["reason"] === "string" &&
     typeof r["at"] === "string" &&
     typeof r["head"] === "string"
