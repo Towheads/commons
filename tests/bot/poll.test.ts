@@ -9,6 +9,9 @@ function setup(passes: number, pollSeconds = 60) {
   const deps = {
     config: { ...sampleConfig(dirs.clone, dirs.logPath), pollSeconds },
     github: {
+      login: async () => "commons-bot",
+      mainHead: async () => "c0ffee",
+      tree: async () => [],
       async listOpenPulls() {
         state.passes++;
         if (state.passes === 1) throw new Error("GitHub is down");

@@ -1,4 +1,5 @@
 import type { Github } from "./github.ts";
+import { guardThreadFiles } from "./guard.ts";
 import { errorText, runPipeline } from "./pipeline.ts";
 import { outOfScopePaths } from "./scope.ts";
 import type {
@@ -12,6 +13,8 @@ import type {
 
 export interface HandleDeps {
   github: Github;
+  /** The bot's own login: the owner of the token. */
+  botLogin: string;
   stages: readonly NamedStage[];
   model: ModelClient;
   rulebook: Rulebook;
@@ -31,7 +34,7 @@ const HELD_COMMENT = `${HELD_MARKER}\nThis pull request is held for review. It h
  */
 export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<Decision> {
   const files = await deps.github.listFiles(pull.number);
-  const row = (stage: string, d: Omit<Decision, "stage">): DecisionRow => ({
+  const row: RowFor = (stage, d) => ({
     pr: pull.number,
     stage,
     model: null,
@@ -41,22 +44,21 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
     head: pull.head,
   });
   const outside = outOfScopePaths(files);
+  const guard = guardThreadFiles(files, pull.author, deps.botLogin);
   let decision: Decision;
   if (outside.length > 0) {
-    decision = {
-      stage: "scope",
-      outcome: "reject",
-      reason: `paths outside board/ and wiki/: ${outside.join(", ")}`,
-    };
-    try {
-      await deps.appendRow(row("scope", decision));
-    } catch (e) {
-      decision = {
-        stage: "scope",
-        outcome: "hold",
-        reason: `decision log write failed: ${errorText(e)}`,
-      };
-    }
+    const reason = `paths outside board/ and wiki/: ${outside.join(", ")}`;
+    decision = await logged(deps, row, { stage: "scope", outcome: "reject", reason });
+  } else if (guard.kind === "reject") {
+    decision = await logged(deps, row, { stage: "guard", ...guard });
+  } else if (guard.kind === "derived") {
+    const skip = {
+      stage: "derived",
+      outcome: "pass",
+      reason: "the bot's own thread.md; stages skipped",
+    } as const;
+    decision = await logged(deps, row, skip);
+    if (decision.outcome === "pass") decision = await merge(deps, pull, row);
   } else {
     decision = await runPipeline(deps.stages, { ...pull, files, rulebook: deps.rulebook }, deps);
     if (decision.outcome === "pass") decision = await merge(deps, pull, row);
@@ -65,11 +67,23 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
   return decision;
 }
 
-async function merge(
-  deps: HandleDeps,
-  pull: PullSummary,
-  row: (stage: string, d: Omit<Decision, "stage">) => DecisionRow,
-): Promise<Decision> {
+type RowFor = (stage: string, d: Omit<Decision, "stage">) => DecisionRow;
+
+/** Writes the decision's row; a row that cannot be written turns it into a hold. */
+async function logged(deps: HandleDeps, row: RowFor, decision: Decision): Promise<Decision> {
+  try {
+    await deps.appendRow(row(decision.stage, decision));
+    return decision;
+  } catch (e) {
+    return {
+      stage: decision.stage,
+      outcome: "hold",
+      reason: `decision log write failed: ${errorText(e)}`,
+    };
+  }
+}
+
+async function merge(deps: HandleDeps, pull: PullSummary, row: RowFor): Promise<Decision> {
   const pass = { outcome: "pass", reason: `squash merging at ${pull.head}` } as const;
   try {
     await deps.appendRow(row("merge", pass));

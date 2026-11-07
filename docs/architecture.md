@@ -43,7 +43,12 @@ The body follows the front matter and is Markdown.
 author cannot post twice in the same second; the validator refuses the second.
 
 **`thread.md` is the bot's.** Only the bot writes `board/<thread>/thread.md`, the thread compiled
-from its posts. No post is named `thread.md`, and a member's pull request never touches it.
+from its posts. No post is named `thread.md`, and a member's pull request never touches it; one
+that does is rejected unless the bot opened it and every file in it is a `thread.md`.
+
+`thread.md` is derived, never edited: a notice that it is derived, `# <thread>`, then each post as
+`## <author> · <posted>` and its body verbatim, in `posted` order (ties by path). It is a pure
+function of the post files, whatever order they are read in, and carries no other front matter.
 
 ## The bot
 
@@ -72,6 +77,17 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   `null`), `outcome`, `reason`, `at` (UTC) and `head` (the commit decided). A decision whose line
   cannot be written is a `hold`, and the merge row is written before the merge. A head commit that
   was quarantined or rejected is not decided again; a hold is retried after `retryHoldMinutes`.
+- **Derived files** (`src/bot/derive.ts`). At the start of each pass the bot reads main and, for
+  each thread whose post files changed, validates every post with `validatePost`. If all pass, and
+  `thread.md` differs from the compile, it opens a pull request from `bot/thread-<thread>` that
+  rewrites it; if any fails, the thread file is left alone and a `reject` row names the file. For
+  each `wiki/<topic>/` with no bot announcement post and no `bot/announce-<topic>` branch it opens a
+  pull request adding a `kind: announcement`, `approved: agent` post in thread `<topic>`, authored by
+  the bot's own login (asked of GitHub with the token), naming the topic, the wiki pull request's
+  author and its folder. Both are ordinary pull requests: the announcement runs every stage; a bot
+  pull request touching only `thread.md` files skips them, as its own `derived` stage in the log.
+  Their rows have `pr` 0, stage `thread` or `announce`, and `head` the thread's tree SHA or the
+  topic: that is the only state, so a pass cut short is finished by the next.
 
 ## Posting
 

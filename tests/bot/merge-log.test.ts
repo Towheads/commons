@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { Github } from "../../src/bot/github.ts";
 import { type HandleDeps, handlePull } from "../../src/bot/handle.ts";
 import type { DecisionRow } from "../../src/bot/types.ts";
 
@@ -8,7 +9,9 @@ const pull = { number: 7, head: "a1b2c3d", title: "t", author: "ada" };
 function setup(failOn: string | undefined) {
   const events: string[] = [];
   const deps: HandleDeps = {
+    botLogin: "commons-bot",
     github: {
+      ...({} as Github),
       listOpenPulls: async () => [],
       listFiles: async () => [{ path: "board/x/a.md" }],
       hasComment: async () => false,

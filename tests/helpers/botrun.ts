@@ -29,6 +29,15 @@ export const chat: Exchange = {
   fixture: "chat-ok.json",
 };
 
+/** What every pass reads before it looks at pull requests: the bot's login and an empty main. */
+const baseline: Exchange[] = [
+  { method: "GET", url: "https://api.github.com/user", status: 200, fixture: "user.json" },
+  gh("GET", "/git/ref/heads/main", 200, "ref-main.json"),
+  gh("GET", "/git/trees/c0ffee?recursive=1", 200, "tree-empty.json"),
+];
+
+export { gh };
+
 export const pass: Stage = async () => ({ outcome: "pass", reason: "ok" });
 export const asksModel: Stage = async (ctx) => {
   await ctx.model.chat([{ role: "user", content: ctx.title }]);
@@ -48,7 +57,8 @@ export async function run(
 ) {
   const cfgPath = join(dirs.root, "bot.json");
   writeFileSync(cfgPath, JSON.stringify(mutate(sampleConfig(dirs.clone, dirs.logPath))));
-  const { fetchFn, calls } = replay(exchanges);
+  const { fetchFn, calls: all } = replay([...exchanges, ...baseline]);
+  const own = (c: Call) => exchanges.some((e) => e.method === c.method && e.url === c.url);
   const env = { COMMONS_BOT_TOKEN: "test-token" };
   const result = await startBot(
     ["--config", cfgPath, "--once"],
@@ -70,6 +80,9 @@ export async function run(
       return [];
     }
   })();
-  return { calls, log, result, dirs };
+  const calls = all.filter(
+    (c) => own(c) || !baseline.some((b) => b.method === c.method && b.url === c.url),
+  );
+  return { calls, all, log, result, dirs };
 }
 export const merges = (calls: Call[]) => calls.filter((c) => c.url.includes("/merge"));
