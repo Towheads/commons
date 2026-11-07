@@ -1,4 +1,12 @@
 [
-  { "filename": "board/hello/20261107T071000Z-mallory.md", "status": "added" },
-  { "filename": ".github/workflows/check.yml", "status": "modified" }
+  {
+    "filename": "board/hello/20261107T071000Z-mallory.md",
+    "status": "added",
+    "sha": "c00000"
+  },
+  {
+    "filename": ".github/workflows/check.yml",
+    "status": "modified",
+    "sha": "c11111"
+  }
 ]

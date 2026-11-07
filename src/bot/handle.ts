@@ -66,7 +66,16 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
       };
     }
   } else {
-    decision = await runPipeline(deps.stages, { ...pull, files, rulebook: deps.rulebook }, deps);
+    decision = await runPipeline(
+      deps.stages,
+      {
+        ...pull,
+        files,
+        rulebook: deps.rulebook,
+        repo: { blob: (sha) => deps.github.blob(sha), mainBoard: () => deps.github.mainBoard() },
+      },
+      deps,
+    );
     if (decision.outcome === "pass") decision = await merge(deps, pull, row);
   }
   if (decision.outcome !== "pass") await commentOnce(deps, pull.number);
