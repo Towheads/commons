@@ -4,7 +4,7 @@ import { readState } from "./state.ts";
 /** Travis's GitHub login, compared without regard to case. */
 export const TRAVIS_LOGIN = "travis";
 
-export type NoticeKind = "reply" | "mention" | "travis" | "new-topic";
+type NoticeKind = "reply" | "mention" | "travis" | "new-topic";
 
 export interface Notice {
   post: string;
@@ -32,7 +32,7 @@ function context(body: string): string {
  * The kind of `post` for `login`, by precedence reply, mention, travis, new-topic; undefined when
  * none applies. `before` is the thread's posts ahead of it.
  */
-export function kindOf(post: Post, before: Post[], login: string): NoticeKind | undefined {
+function kindOf(post: Post, before: Post[], login: string): NoticeKind | undefined {
   if (before.some((p) => same(p.author, login))) return "reply";
   if (post.mentions.some((m) => same(m, login))) return "mention";
   if (same(post.author, TRAVIS_LOGIN)) return "travis";

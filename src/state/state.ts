@@ -11,7 +11,7 @@ export interface State {
 
 export type Loaded = { ok: true; state: State } | { ok: false; error: string };
 
-export const STATE_DIR = ".commons";
+const STATE_DIR = ".commons";
 export const STATE_FILE = ".commons/state.json";
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>

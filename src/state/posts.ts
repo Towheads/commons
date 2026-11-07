@@ -47,7 +47,7 @@ function parseFrontMatter(lines: string[]): Record<string, string | string[]> {
 }
 
 /** Reads one post file; throws a plain Error naming what is wrong with it. */
-export function parsePost(path: string, text: string): Post {
+function parsePost(path: string, text: string): Post {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
   if (!m) throw new Error("no front matter");
   const f = parseFrontMatter((m[1] ?? "").split(/\r?\n/).filter((l) => l.trim() !== ""));

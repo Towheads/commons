@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readState, updateState } from "./state.ts";
 
-export const FETCH_INTERVAL_MS = 10 * 60 * 1000;
+const FETCH_INTERVAL_MS = 10 * 60 * 1000;
 
 export type FetchResult = { ok: true; fetched: boolean } | { ok: false; error: string };
 
