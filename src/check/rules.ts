@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { entryFailures } from "./entry.ts";
 import { git, trackedFiles } from "./git.ts";
 
 export const TEMPLATE_HEADINGS = [
@@ -63,5 +64,6 @@ export function repoRuleFailures(root: string): string[] {
     ...templateFailures(root),
     ...ciJobFailures(root),
     ...newlineFailures(root),
+    ...entryFailures(root),
   ];
 }
