@@ -19,6 +19,7 @@ describe("parseConfig", () => {
   });
   test.each([
     "repo",
+    "owner",
     "tokenEnv",
     "pollSeconds",
     "retryHoldMinutes",
@@ -38,6 +39,7 @@ describe("parseConfig", () => {
     ["not JSON", "{"],
     ["not an object", "[]"],
     ["a repo that is not owner/name", JSON.stringify({ ...base, repo: "commons" })],
+    ["an owner that is not a login", JSON.stringify({ ...base, owner: "a/b" })],
     ["a zero poll interval", JSON.stringify({ ...base, pollSeconds: 0 })],
     [
       "a rulebook file outside the rulebook folder",
