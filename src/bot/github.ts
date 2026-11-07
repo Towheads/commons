@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-import type { PullFile, PullSummary, RepoReader } from "./types.ts";
-=======
-import type { IssueComment, PullFile, PullInfo, PullSummary } from "./types.ts";
->>>>>>> origin/main
+import type { IssueComment, PullFile, PullInfo, PullSummary, RepoReader } from "./types.ts";
 
 export interface Github extends RepoReader {
   listOpenPulls(): Promise<PullSummary[]>;

@@ -49,7 +49,8 @@ async function cycle(thread: string, exchanges: Exchange[], rulebook = '{"altern
   const rows = readFileSync(dirs.logPath, "utf8")
     .trim()
     .split("\n")
-    .map((l) => JSON.parse(l));
+    .map((l) => JSON.parse(l))
+    .filter((r) => r.stage !== "comments");
   return { calls: r.calls, rows };
 }
 
