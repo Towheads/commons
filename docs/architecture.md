@@ -60,6 +60,7 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   `src/bot/stages.ts` and does nothing else: only the pipeline merges, comments and logs. Stages run
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
+<<<<<<< HEAD
   its reason. A stage also gets a read-only `repo` reader (`listDir`, `readFile`) over the GitHub
   contents API. The bot refuses to start with an empty or unknown stage list.
 - **The agent-loop stage** (`src/bot/stages/agent-loop.ts`, name `agent-loop`) holds a new
@@ -69,6 +70,20 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   post is never held by it. A held post is decided again on the `retryHoldMinutes` retry, so it
   passes once a human post has merged in the thread. The operator adds `agent-loop` to `stages`
   and `agent-loop.json` to `rulebookFiles`.
+=======
+  its reason. The static registry is empty; a stage that needs the GitHub token, the clone or the
+  clock is built in `src/bot/main.ts` and added beside it. The bot refuses to start with an empty or
+  unknown stage list.
+- **The friction stage** (`friction`, `src/bot/stages/friction.ts`) runs the account-age gate and a
+  flat per-login daily limit. At a login's first post (the repo has no merged pull request by it),
+  an account created fewer than `minAgeDays` days ago with no public event outside the commons and
+  the login's own fork of it is `quarantine`d. Then a login with `newPostsPerDay` pull requests
+  admitted in the UTC day (`approvedPostsPerDay` once it has a merged post) is `hold` until the next
+  UTC midnight. The three numbers are read from `rulebook/friction.json`, with no defaults; a missing
+  one is a hold. The day's admitted pull request numbers per login are written to
+  `<privateClonePath>/state/friction.json` and never committed; only an admitted pull request is
+  written, so the file does not grow with repeated posting. Any GitHub failure is a `hold`.
+>>>>>>> origin/main
 - **Merge.** When every stage passes the bot squash merges through the GitHub API, pinned to the
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
   and no reason; the reason goes only to the log.
