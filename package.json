@@ -11,7 +11,8 @@
     "lint": "biome check",
     "typecheck": "tsc --noEmit",
     "knip": "knip",
-    "test": "vitest run"
+    "test": "vitest run",
+    "validate": "node src/validate/cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",
@@ -19,5 +20,8 @@
     "knip": "^6.44.1",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
   }
 }
