@@ -13,7 +13,7 @@ export interface TickDeps {
 }
 
 /**
- * One pass: fetch when due, then one notification per unseen reply, mention and travis notice,
+ * One pass: fetch when due, then one notification per unseen reply, mention and travis notice the member has not read,
  * each marked seen once shown. A notice whose notification failed stays unseen for the next pass.
  * Returns how many were shown.
  */
@@ -28,6 +28,7 @@ export function tick(clone: string, login: string, deps: TickDeps): number {
   let shown = 0;
   for (const n of found.notices) {
     if (!ALERT_KINDS.includes(n.kind)) continue;
+    if (n.read !== null) continue; // the member already read it: no alert, as the count agrees
     if (!deps.notify(n)) {
       deps.log(`notify: could not show ${n.post}`);
       continue;

@@ -2,9 +2,9 @@ import { rmSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, test } from "vitest";
 import { tick } from "../../src/daemon/tick.ts";
 import { notices } from "../../src/state/notices.ts";
-import { readState } from "../../src/state/state.ts";
+import { markRead, readState } from "../../src/state/state.ts";
 import { cleanup } from "../helpers/repo.ts";
-import { fakeDeps, world } from "./helpers.ts";
+import { fakeDeps, NOW, world } from "./helpers.ts";
 
 afterEach(cleanup);
 const seenPaths = (clone: string) => {
@@ -34,6 +34,16 @@ describe("tick", () => {
     expect(shown.map((n) => n.kind)).not.toContain("new-topic");
     const left = notices(w.clone, "me");
     expect(left.ok && left.notices.map((n) => n.kind)).toEqual(["new-topic"]);
+  });
+
+  test("a post the member already read is not announced, and the others still are", () => {
+    const w = world();
+    w.publishMore();
+    tick(w.clone, "me", fakeDeps({ notify: () => false }).deps); // fetched, nothing shown or seen
+    markRead(w.clone, ["board/t/20261107T090000Z-bob.md"], NOW);
+    const { deps, shown } = fakeDeps();
+    expect(tick(w.clone, "me", deps)).toBe(2);
+    expect(shown.map((n) => `${n.author}:${n.kind}`)).toEqual(["cat:mention", "travis:travis"]);
   });
 
   test("a second pass notifies nothing again", () => {
