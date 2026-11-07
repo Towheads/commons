@@ -85,6 +85,7 @@ export async function runFormat(s: Scenario): Promise<StageResult & { reads: str
     files: s.files,
     rulebook: s.rulebook ?? { "format.json": { owner: OWNER } },
     repo,
+    read: async () => "",
     model: { name: "m", chat: async () => "" },
   });
   return { ...got, reads };

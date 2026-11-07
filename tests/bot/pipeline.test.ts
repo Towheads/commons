@@ -11,7 +11,16 @@ import {
 } from "../../src/bot/types.ts";
 
 const repo = { blob: async () => "", mainBoard: async () => [] };
-const pull = { number: 7, head: "abc", title: "t", author: "ada", files: [], rulebook: {}, repo };
+const pull = {
+  number: 7,
+  head: "abc",
+  title: "t",
+  author: "ada",
+  files: [],
+  rulebook: {},
+  repo,
+  read: async () => "",
+};
 const model: ModelClient = { name: "qwen", chat: async () => "ok" };
 
 function setup(appendRow?: (row: DecisionRow) => Promise<void>) {
@@ -71,7 +80,7 @@ describe("the stages run in order and stop at the first that does not pass", () 
       });
     }
   }
-  test("a stage's context holds the pull request, rulebook, model and a read-only repo reader, and no merge, comment or log handle", async () => {
+  test("a stage's context holds the pull request, rulebook, model, a read-only repo reader and a head-commit reader, and no merge, comment or log handle", async () => {
     let keys: string[] = [];
     let modelKeys: string[] = [];
     let repoKeys: string[] = [];
@@ -90,6 +99,7 @@ describe("the stages run in order and stop at the first that does not pass", () 
       "head",
       "model",
       "number",
+      "read",
       "repo",
       "rulebook",
       "title",
