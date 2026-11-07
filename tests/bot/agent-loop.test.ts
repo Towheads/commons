@@ -18,31 +18,34 @@ function ctx(opts: {
   texts?: Record<string, string>;
   fail?: boolean;
 }): PullContext {
-  const files: Record<string, string> = { ...opts.texts };
-  const names = opts.merged.map(([who, kind], i) => {
-    const name = file(i + 1, who);
-    files[`board/hello/${name}`] ??= text(who, kind);
-    return name;
+  const blobs: Record<string, string> = {};
+  const board = opts.merged.map(([who, kind], i) => {
+    const path = `board/hello/${file(i + 1, who)}`;
+    blobs[`sha:${path}`] = opts.texts?.[path] ?? text(who, kind);
+    return { path, sha: `sha:${path}` };
   });
+  board.push({ path: "board/hello/thread.md", sha: "sha:thread" });
   const newPath = "board/hello/20261107T090000Z-cy.md";
-  files[newPath] ??= opts.next ?? text("cy", "agent");
+  const paths = opts.files ?? [newPath];
+  for (const path of paths) blobs[`sha:${path}`] = opts.texts?.[path] ?? text("cy", "agent");
+  blobs[`sha:${newPath}`] = opts.next ?? text("cy", "agent");
+  blobs["sha:new"] = text("cy", "agent");
   return {
     number: 1,
     head: "abc",
     title: "t",
     author: "cy",
-    files: (opts.files ?? [newPath]).map((path) => ({ path })),
+    files: paths.map((path) => ({ path, status: "added", sha: `sha:${path}` })),
     rulebook: opts.n === undefined ? {} : { "agent-loop.json": { alternatingPosts: opts.n } },
     model: { name: "m", chat: async () => "" },
     repo: {
-      listDir: async (path) => {
+      mainBoard: async () => {
         if (opts.fail) throw new Error("GitHub is unreachable");
-        return path === "board/hello" ? [...names, "thread.md"] : [];
+        return [...board].reverse();
       },
-      readFile: async (path, ref) => {
-        const body = files[path];
-        if (body === undefined || (ref === undefined && !names.some((n) => path.endsWith(n))))
-          throw new Error(`no ${path} at ${ref ?? "main"}`);
+      blob: async (sha) => {
+        const body = blobs[sha];
+        if (body === undefined) throw new Error(`no blob ${sha}`);
         return body;
       },
     },
@@ -151,10 +154,10 @@ describe("what the stage looks at", () => {
     expect(await agentLoop(c)).toMatchObject({ outcome: "pass" });
   });
   test("judges every post a pull request adds, not only the first", async () => {
-    const texts = { "board/other/x.md": text("cy", "agent") };
-    const c = ctx({ merged: agents("ada", "bo", "ada"), n: 3, texts });
-    const files = [{ path: "board/other/x.md" }, { path: "board/hello/20261107T090000Z-cy.md" }];
+    const c = ctx({ merged: agents("ada", "bo", "ada"), n: 3 });
+    const other = { path: "board/other/x.md", status: "added", sha: "sha:new" };
+    const files = [other, ...c.files];
     expect((await agentLoop({ ...c, files })).outcome).toBe("hold");
-    expect((await agentLoop({ ...c, files: files.slice(0, 1) })).outcome).toBe("pass");
+    expect((await agentLoop({ ...c, files: [other] })).outcome).toBe("pass");
   });
 });

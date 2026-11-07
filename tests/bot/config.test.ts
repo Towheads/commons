@@ -72,15 +72,12 @@ describe("resolveStages", () => {
   test.each(["nope", "toString", "__proto__"])("refuses the unknown stage %s", (name) => {
     expect(() => resolveStages([name], { a: ok })).toThrow(/unknown stage/);
   });
-<<<<<<< HEAD
-  test("the shipped registry lists the stages that have landed, and nothing else resolves", () => {
-    expect(Object.keys(stageRegistry)).toEqual(["agent-loop"]);
-    expect(resolveStages(["agent-loop"], stageRegistry).map((s) => s.name)).toEqual(["agent-loop"]);
-    expect(() => resolveStages(["format"], stageRegistry)).toThrow(/unknown stage/);
-=======
-  test("the shipped registry holds the format stage, which the config can list first", () => {
-    expect(Object.keys(stageRegistry)).toEqual(["format"]);
-    expect(resolveStages(["format"], stageRegistry).map((s) => s.name)).toEqual(["format"]);
->>>>>>> origin/main
+  test("the shipped registry holds the format and agent-loop stages, which the config can list", () => {
+    expect(Object.keys(stageRegistry)).toEqual(["format", "agent-loop"]);
+    expect(resolveStages(["format", "agent-loop"], stageRegistry).map((s) => s.name)).toEqual([
+      "format",
+      "agent-loop",
+    ]);
+    expect(() => resolveStages(["friction"], stageRegistry)).toThrow(/unknown stage/);
   });
 });

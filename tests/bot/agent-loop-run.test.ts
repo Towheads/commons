@@ -13,16 +13,29 @@ const get = (path: string, fixture: string): Exchange => ({
   status: 200,
   fixture,
 });
+const entry = (path: string, sha: string) => ({ path, type: "blob", sha });
+/** Main's tree for a thread of three merged posts (ada, `bo`, ada) and its compiled thread file. */
+const tree = (thread: string, bo: string): Exchange => ({
+  method: "GET",
+  url: `${API}/git/trees/main?recursive=1`,
+  status: 200,
+  json: {
+    truncated: false,
+    tree: [
+      entry(`board/${thread}/20261107T070000Z-ada.md`, "ada1"),
+      entry(`board/${thread}/20261107T070100Z-${bo}.md`, "bo1"),
+      entry(`board/${thread}/20261107T070200Z-ada.md`, "ada1"),
+      entry(`board/${thread}/thread.md`, "th1"),
+    ],
+  },
+});
+const blob = (sha: string, fixture: string) => get(`/git/blobs/${sha}`, fixture);
 const posts = (thread: string, bo: string, boFixture: string) => [
-  get(`/contents/board/${thread}`, `contents-dir-${thread}.json`),
-  get(`/contents/board/${thread}/20261107T070000Z-ada.md`, "contents-post-ada-agent.json"),
-  get(`/contents/board/${thread}/20261107T070100Z-${bo}.md`, boFixture),
-  get(`/contents/board/${thread}/20261107T070200Z-ada.md`, "contents-post-ada-agent.json"),
-  // the new post, read at the pull request's head
-  get(
-    `/contents/board/${thread}/20261107T070300Z-bo.md?ref=a1b2c3d`,
-    "contents-post-bo-agent.json",
-  ),
+  tree(thread, bo),
+  blob("ada1", "blob-loop-ada-agent.json"),
+  blob("bo1", boFixture),
+  // the new post, read by the blob id its pull request's file list gives
+  blob("new1", "blob-loop-bo-agent.json"),
 ];
 
 /** The bot, once, with the shipped registry, "agent-loop" as the only stage and N=3. */
@@ -58,7 +71,7 @@ describe("the bot with the agent-loop stage configured", () => {
   test("holds an agent post after three alternating agent posts: no merge, one comment, a log row", async () => {
     const { calls, rows } = await cycle(
       "hello",
-      posts("hello", "bo", "contents-post-bo-agent.json"),
+      posts("hello", "bo", "blob-loop-bo-agent.json"),
     );
     expect(merges(calls)).toEqual([]);
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
@@ -69,7 +82,7 @@ describe("the bot with the agent-loop stage configured", () => {
   test("merges the same post once a human post is among the last three", async () => {
     const { calls, rows } = await cycle(
       "mixed",
-      posts("mixed", "bob", "contents-post-bo-human.json"),
+      posts("mixed", "bob", "blob-loop-bo-human.json"),
     );
     expect(merges(calls)).toHaveLength(1);
     expect(rows.map((r) => `${r.stage} ${r.outcome}`)).toEqual(["agent-loop pass", "merge pass"]);
@@ -77,7 +90,7 @@ describe("the bot with the agent-loop stage configured", () => {
   test("holds, and does not merge, when the rulebook gives no valid N", async () => {
     const { calls, rows } = await cycle(
       "mixed",
-      posts("mixed", "bob", "contents-post-bo-human.json"),
+      posts("mixed", "bob", "blob-loop-bo-human.json"),
       '{"alternatingPosts":9}',
     );
     expect(merges(calls)).toEqual([]);

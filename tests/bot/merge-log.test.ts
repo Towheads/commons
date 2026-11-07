@@ -11,15 +11,9 @@ function setup(failOn: string | undefined) {
   const deps: HandleDeps = {
     github: stubGithub({
       listOpenPulls: async () => [],
-<<<<<<< HEAD
-      listFiles: async () => [{ path: "board/x/a.md" }],
-      listDir: async () => [],
-      readFile: async () => "",
-=======
       listFiles: async () => [{ path: "board/x/a.md", status: "added", sha: "b1" }],
       blob: async () => "",
       mainBoard: async () => [],
->>>>>>> origin/main
       hasComment: async () => false,
       comment: async () => {
         events.push("comment");
@@ -59,7 +53,7 @@ describe("the merge row", () => {
 });
 
 describe("the repo reader a stage gets", () => {
-  test("can list and read, and cannot merge or comment", async () => {
+  test("can read blobs and main's board, and cannot merge or comment", async () => {
     const s = setup(undefined);
     let keys: string[] = [];
     s.deps.stages = [
@@ -72,7 +66,7 @@ describe("the repo reader a stage gets", () => {
       },
     ];
     await handlePull(s.deps, pull);
-    expect(keys.sort()).toEqual(["listDir", "readFile"]);
+    expect(keys.sort()).toEqual(["blob", "mainBoard"]);
   });
 });
 

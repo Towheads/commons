@@ -10,20 +10,8 @@ import {
   type StageResult,
 } from "../../src/bot/types.ts";
 
-<<<<<<< HEAD
-const pull = {
-  number: 7,
-  head: "abc",
-  title: "t",
-  author: "ada",
-  files: [],
-  rulebook: {},
-  repo: { listDir: async () => [], readFile: async () => "" },
-};
-=======
 const repo = { blob: async () => "", mainBoard: async () => [] };
 const pull = { number: 7, head: "abc", title: "t", author: "ada", files: [], rulebook: {}, repo };
->>>>>>> origin/main
 const model: ModelClient = { name: "qwen", chat: async () => "ok" };
 
 function setup(appendRow?: (row: DecisionRow) => Promise<void>) {
@@ -106,10 +94,6 @@ describe("the stages run in order and stop at the first that does not pass", () 
       "rulebook",
       "title",
     ]);
-<<<<<<< HEAD
-    expect(repoKeys).toEqual(["listDir", "readFile"]);
-=======
->>>>>>> origin/main
     expect(modelKeys).toEqual(["chat", "name"]);
     expect(repoKeys).toEqual(["blob", "mainBoard"]);
   });

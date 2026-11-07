@@ -39,14 +39,6 @@ export interface PullSummary {
   author: string;
 }
 
-<<<<<<< HEAD
-/** Read-only access to the public repo's contents, for a stage that needs the thread around a post. */
-export interface RepoReader {
-  /** The file names in a folder on the default branch; an empty list when the folder is not there. */
-  listDir(path: string): Promise<string[]>;
-  /** The text of a file, at `ref` (a commit SHA) or on the default branch when `ref` is left out. */
-  readFile(path: string, ref?: string): Promise<string>;
-=======
 /** One file of main's tree. */
 export interface TreeEntry {
   path: string;
@@ -59,7 +51,6 @@ export interface RepoReader {
   blob(sha: string): Promise<string>;
   /** Every file under board/ on main. Throws when GitHub cuts the listing short. */
   mainBoard(): Promise<TreeEntry[]>;
->>>>>>> origin/main
 }
 
 /** A pull request as the command handlers need it. */
@@ -86,7 +77,6 @@ export interface PullContext extends PullSummary {
   files: readonly PullFile[];
   repo: RepoReader;
   rulebook: Rulebook;
-  repo: RepoReader;
   model: ModelClient;
 }
 
