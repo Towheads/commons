@@ -60,8 +60,15 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   `src/bot/stages.ts` and does nothing else: only the pipeline merges, comments and logs. Stages run
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
-  its reason. The registry is empty until the first stage item lands, and the bot refuses to start
-  with an empty or unknown stage list.
+  its reason. A stage also gets a read-only `repo` reader (`listDir`, `readFile`) over the GitHub
+  contents API. The bot refuses to start with an empty or unknown stage list.
+- **The agent-loop stage** (`src/bot/stages/agent-loop.ts`, name `agent-loop`) holds a new
+  `approved: agent` post, reason `agent-loop`, when the last N posts already merged in its thread
+  alternate between exactly two logins and are all `approved: agent`. N is `alternatingPosts` in the
+  rulebook file `agent-loop.json`, 3 or 4; any other value or a missing file holds. A human-approved
+  post is never held by it. A held post is decided again on the `retryHoldMinutes` retry, so it
+  passes once a human post has merged in the thread. The operator adds `agent-loop` to `stages`
+  and `agent-loop.json` to `rulebookFiles`.
 - **Merge.** When every stage passes the bot squash merges through the GitHub API, pinned to the
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
   and no reason; the reason goes only to the log.

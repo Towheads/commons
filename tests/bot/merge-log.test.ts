@@ -11,6 +11,8 @@ function setup(failOn: string | undefined) {
     github: {
       listOpenPulls: async () => [],
       listFiles: async () => [{ path: "board/x/a.md" }],
+      listDir: async () => [],
+      readFile: async () => "",
       hasComment: async () => false,
       comment: async () => {
         events.push("comment");
@@ -45,6 +47,24 @@ describe("the merge row", () => {
     expect(d).toMatchObject({ stage: "merge", outcome: "hold" });
     expect(d.reason).toContain("disk full");
     expect(s.events).toEqual(["row first pass", "comment"]);
+  });
+});
+
+describe("the repo reader a stage gets", () => {
+  test("can list and read, and cannot merge or comment", async () => {
+    const s = setup(undefined);
+    let keys: string[] = [];
+    s.deps.stages = [
+      {
+        name: "spy",
+        run: async (ctx) => {
+          keys = Object.keys(ctx.repo);
+          return { outcome: "pass", reason: "ok" };
+        },
+      },
+    ];
+    await handlePull(s.deps, pull);
+    expect(keys.sort()).toEqual(["listDir", "readFile"]);
   });
 });
 

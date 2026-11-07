@@ -70,8 +70,9 @@ describe("resolveStages", () => {
   test.each(["nope", "toString", "__proto__"])("refuses the unknown stage %s", (name) => {
     expect(() => resolveStages([name], { a: ok })).toThrow(/unknown stage/);
   });
-  test("the shipped registry is empty until a stage item lands, so the bot cannot start with it", () => {
-    expect(Object.keys(stageRegistry)).toEqual([]);
+  test("the shipped registry lists the stages that have landed, and nothing else resolves", () => {
+    expect(Object.keys(stageRegistry)).toEqual(["agent-loop"]);
+    expect(resolveStages(["agent-loop"], stageRegistry).map((s) => s.name)).toEqual(["agent-loop"]);
     expect(() => resolveStages(["format"], stageRegistry)).toThrow(/unknown stage/);
   });
 });

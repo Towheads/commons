@@ -1,6 +1,6 @@
-import type { PullFile, PullSummary } from "./types.ts";
+import type { PullFile, PullSummary, RepoReader } from "./types.ts";
 
-export interface Github {
+export interface Github extends RepoReader {
   listOpenPulls(): Promise<PullSummary[]>;
   listFiles(pr: number): Promise<PullFile[]>;
   hasComment(pr: number, marker: string): Promise<boolean>;
@@ -23,6 +23,17 @@ function text(o: Json, key: string): string {
 
 const PAGE = 100;
 
+class HttpError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const contentsPath = (path: string) =>
+  `/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+
 /** The GitHub REST calls the bot makes, all under /repos/<repo>. Nothing else is reachable from here. */
 export function createGithub(repo: string, token: string, fetchFn: typeof fetch): Github {
   async function request(method: string, path: string, body?: unknown): Promise<unknown> {
@@ -39,7 +50,7 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     });
     if (!res.ok) {
       const detail = (await res.text().catch(() => "")).slice(0, 200);
-      throw new Error(`GitHub ${method} ${path}: HTTP ${res.status} ${detail}`);
+      throw new HttpError(`GitHub ${method} ${path}: HTTP ${res.status} ${detail}`, res.status);
     }
     return res.json();
   }
@@ -78,6 +89,24 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     },
     async comment(pr, body) {
       await request("POST", `/issues/${pr}/comments`, { body });
+    },
+    async listDir(path) {
+      let got: unknown;
+      try {
+        got = await request("GET", contentsPath(path));
+      } catch (e) {
+        if (e instanceof HttpError && e.status === 404) return [];
+        throw e;
+      }
+      if (!Array.isArray(got)) throw new Error(`GitHub reply for ${path}: expected a list`);
+      return got.map((entry) => text(rec(entry), "name"));
+    },
+    async readFile(path, ref) {
+      const query = ref === undefined ? "" : `?ref=${encodeURIComponent(ref)}`;
+      const file = rec(await request("GET", `${contentsPath(path)}${query}`));
+      if (file["encoding"] !== "base64")
+        throw new Error(`GitHub reply for ${path}: expected a base64 file`);
+      return Buffer.from(text(file, "content"), "base64").toString("utf8");
     },
     async squashMerge(pr, head) {
       await request("PUT", `/pulls/${pr}/merge`, { merge_method: "squash", sha: head });

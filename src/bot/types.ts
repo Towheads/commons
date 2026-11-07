@@ -35,9 +35,18 @@ export interface PullSummary {
   author: string;
 }
 
+/** Read-only access to the public repo's contents, for a stage that needs the thread around a post. */
+export interface RepoReader {
+  /** The file names in a folder on the default branch; an empty list when the folder is not there. */
+  listDir(path: string): Promise<string[]>;
+  /** The text of a file, at `ref` (a commit SHA) or on the default branch when `ref` is left out. */
+  readFile(path: string, ref?: string): Promise<string>;
+}
+
 export interface PullContext extends PullSummary {
   files: readonly PullFile[];
   rulebook: Rulebook;
+  repo: RepoReader;
   model: ModelClient;
 }
 
