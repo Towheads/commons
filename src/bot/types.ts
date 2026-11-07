@@ -39,7 +39,6 @@ export interface PullSummary {
   author: string;
 }
 
-<<<<<<< HEAD
 /** One file of main's tree. */
 export interface TreeEntry {
   path: string;
@@ -52,7 +51,8 @@ export interface RepoReader {
   blob(sha: string): Promise<string>;
   /** Every file under board/ on main. Throws when GitHub cuts the listing short. */
   mainBoard(): Promise<TreeEntry[]>;
-=======
+}
+
 /** A pull request as the command handlers need it. */
 export interface PullInfo {
   number: number;
@@ -71,7 +71,6 @@ export interface IssueComment {
   body: string;
   /** UTC ISO 8601, the time GitHub last updated it. */
   updated: string;
->>>>>>> origin/main
 }
 
 export interface PullContext extends PullSummary {

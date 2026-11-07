@@ -35,7 +35,9 @@ async function launch(exchanges: Exchange[], rulebook = { "format.json": '{"owne
   const rows = readFileSync(dirs.logPath, "utf8")
     .trim()
     .split("\n")
-    .map((l) => JSON.parse(l));
+    .map((l) => JSON.parse(l))
+    // The comment cursor the bot writes on its first pass is not a decision.
+    .filter((l) => l.stage !== "comments");
   return { calls, rows, error };
 }
 
