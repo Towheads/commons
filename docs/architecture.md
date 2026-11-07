@@ -71,20 +71,13 @@ whatever order they are read in, and carries no other front matter.
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
   its reason. The bot refuses to start with an empty or unknown stage list. The static registry
-<<<<<<< HEAD
-  holds `format`, `scan` and `hold`; a stage that needs the GitHub token, the clone or the clock is
-  built in `src/bot/main.ts` and added beside it. A stage's context carries a read-only `repo` (a
-  blob by id, and the files under `board/` on main), each file's status and blob id, and `read`,
-  which reads a file at the reviewed head commit; the stage has no other way to read the public
-  repo. It also carries `world`: reads only (comments, label events, file text, the private clone
-  path, the approver, the decision log's rows), never a handle that merges, comments, labels or logs.
-=======
-  holds `format`, `scan` and `agent-loop`; a stage that needs the GitHub token, the clone or the
-  clock is built in `src/bot/main.ts` and added beside it. A stage's context carries a read-only
+  holds `format`, `scan`, `agent-loop` and `hold`; a stage that needs the GitHub token, the clone or
+  the clock is built in `src/bot/main.ts` and added beside it. A stage's context carries a read-only
   `repo` (a blob by id, and the files under `board/` on main), each file's status and blob id, and
   `read`, which reads a file at the reviewed head commit; the stage has no other way to read the
-  public repo.
->>>>>>> origin/main
+  public repo. It also carries `world`: reads only (comments, label events, file text, the private
+  clone path, the approver, the decision log's rows), never a handle that merges, comments, labels
+  or logs.
 - **The format stage** (`format`, listed first in `stages`) refuses with `reject` anything but one
   new post: more than one post file, a change to an existing file, or any change under `wiki/` by
   anyone but the owner (the login in the rulebook's `format.json`, `{"owner": "<login>"}`; a
