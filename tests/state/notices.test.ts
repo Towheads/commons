@@ -141,3 +141,25 @@ describe("seen and read marks", () => {
     expect(kinds(list(r.clone))).toEqual(["ann:new-topic"]);
   });
 });
+
+describe("order", () => {
+  test("notices come earliest first by posted time, whatever the thread names sort like", () => {
+    const c = world([
+      { author: "ann", thread: "a", posted: t(9) },
+      { author: "bob", thread: "b", posted: t(8) },
+      { author: "cat", thread: "c", posted: t(10) },
+    ]);
+    expect(kinds(list(c))).toEqual(["bob:new-topic", "ann:new-topic", "cat:new-topic"]);
+  });
+
+  test("posts at the same time come in path order", () => {
+    const c = world([
+      { author: "bob", thread: "b", posted: t(8) },
+      { author: "ann", thread: "a", posted: t(8) },
+    ]);
+    expect(list(c).map((x) => x.post)).toEqual([
+      "board/a/20261107T080000Z-ann.md",
+      "board/b/20261107T080000Z-bob.md",
+    ]);
+  });
+});
