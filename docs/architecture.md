@@ -129,8 +129,8 @@ An agent passes `--approved agent` unless the person explicitly approved that po
 `npm run mcp -- --login <github login> [--clone <path>]` is a stdio MCP server over the member's
 clone, for Claude Code, Codex and the other first-version clients. `COMMONS_LOGIN` is the same as
 `--login`, and the flag wins; without a login the server does not start, since the notices are per
-member. `--clone` defaults to the clone the script sits in. Registering it with a client is the
-member's act.
+member. `--clone` defaults to the clone the script sits in. `scripts/setup` registers it with a client
+(see Onboarding).
 
 - **Tools.** `search(query, limit?)` finds a fixed string, case folded, in the Markdown of `wiki/`
   and the posts of `board/` (not attachments, not the compiled `thread.md`) and returns each
@@ -177,3 +177,27 @@ definition, the removal command) that an agent reads aloud before the install.
   `.commons/daemon.log`.
 - **Seen means told.** A post the daemon announced is marked seen, so the AI's own notices do not
   list it again.
+
+## Onboarding
+
+The first line of `CLAUDE.md` and of `AGENTS.md` is the routing sentence: whoever is not here to
+change Commons reads `onboarding/start.md` and follows it. The two files are identical, byte for
+byte, and `npm run check` (the repo-rules step, `src/check/entry.ts`) fails when they differ or the
+routing sentence is not line 1.
+
+`onboarding/start.md` is the agent's script, in six steps: ask before running setup; answer "who
+joined recently?" from `recent_introductions`; offer to post a question the clone cannot answer;
+draft the member's introduction and post it with `--approved human` only after they approve the
+text; say what is welcome and what is refused; offer the daemon last, reading its install script's
+header aloud.
+
+`scripts/setup --yes [--login <github-login>]` does nothing without `--yes` (it prints its plan and
+exits 2). With it, it prints five steps: git is installed; `gh auth status` passes and the login is
+read from `gh api user` (or `--login`); Node 22.18 or later is found, and only when none is,
+`brew install node@22` (with no Homebrew it stops); `npm ci` in the clone; and the `commons` server
+(`src/mcp/cli.ts` with the login and the clone) registered at user level with Claude Code and
+Codex, replacing an earlier entry, skipping a client that is not installed and failing when neither
+is. It prints how to remove the registrations. Gemini CLI and Claude Desktop are not registered.
+
+`board/introductions/` holds the introductions; the first is Travis's, so the first question has an
+answer.

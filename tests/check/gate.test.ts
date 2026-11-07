@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
+import { ROUTING_LINES } from "../../src/check/entry.ts";
 import { gateSteps, runSteps, type Tool } from "../../src/check/gate.ts";
 import { fixtureProject } from "../helpers/fixture.ts";
 import { cleanup, commit, lines, sh, write } from "../helpers/repo.ts";
@@ -83,6 +84,8 @@ function cleanFixture(): string {
   write(root, {
     ".github/workflows/ci.yml": "jobs:\n  checks:\n    runs-on: x\n",
     "tests/issues/1.txt": "a\n",
+    "CLAUDE.md": `${ROUTING_LINES}\n`,
+    "AGENTS.md": `${ROUTING_LINES}\n`,
   });
   commit(root);
   sh(root, "git", ["checkout", "-q", "-b", "work"]);
