@@ -3,6 +3,7 @@ import { guardThreadFiles } from "./guard.ts";
 import { errorText, runPipeline } from "./pipeline.ts";
 import { noticeOnce, recordState } from "./quarantine.ts";
 import { outOfScopePaths } from "./scope.ts";
+import { quarantineNotice } from "./stages/scan.ts";
 import type {
   Decision,
   DecisionRow,
@@ -32,6 +33,8 @@ export interface HandleDeps {
 /** Marks the bot's one comment, so a held pull request is not commented twice. */
 const HELD_MARKER = "<!-- commons-bot:held -->";
 const HELD_COMMENT = `${HELD_MARKER}\nThis pull request is held for review. It has not been merged.`;
+/** Marks the quarantine notice, so it still posts when a hold comment came first. */
+const QUARANTINE_MARKER = "<!-- commons-bot:quarantined -->";
 
 /**
  * Decides one pull request: a quarantined author is `quarantine` before anything else, even the
@@ -71,6 +74,7 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
     decision = await logged(deps, row, skip);
     if (decision.outcome === "pass") decision = await merge(deps, pull, row);
   } else {
+<<<<<<< HEAD
     const gh = deps.github;
     const read: StageRead = {
       github: {
@@ -80,20 +84,31 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
       },
       ...deps.env,
     };
+=======
+    const read = (path: string) => deps.github.fileText(path, pull.head);
+>>>>>>> origin/main
     decision = await runPipeline(
       deps.stages,
       {
         ...pull,
         files,
         rulebook: deps.rulebook,
+<<<<<<< HEAD
         repo: { blob: (sha) => gh.blob(sha), mainBoard: () => gh.mainBoard() },
+=======
+        repo: { blob: (sha) => deps.github.blob(sha), mainBoard: () => deps.github.mainBoard() },
+>>>>>>> origin/main
         read,
       },
       deps,
     );
     if (decision.outcome === "pass") decision = await merge(deps, pull, row);
   }
-  if (decision.outcome !== "pass") await commentOnce(deps, pull.number);
+  const notice = decision.outcome === "quarantine" ? quarantineNotice(deps.rulebook) : undefined;
+  if (notice !== undefined)
+    await commentOnce(deps, pull.number, QUARANTINE_MARKER, `${QUARANTINE_MARKER}\n${notice}`);
+  else if (decision.outcome !== "pass")
+    await commentOnce(deps, pull.number, HELD_MARKER, HELD_COMMENT);
   return decision;
 }
 
@@ -147,10 +162,14 @@ async function merge(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<D
   }
 }
 
-async function commentOnce(deps: HandleDeps, pr: number): Promise<void> {
+async function commentOnce(
+  deps: HandleDeps,
+  pr: number,
+  marker: string,
+  body: string,
+): Promise<void> {
   try {
-    if (!(await deps.github.hasComment(pr, HELD_MARKER)))
-      await deps.github.comment(pr, HELD_COMMENT);
+    if (!(await deps.github.hasComment(pr, marker))) await deps.github.comment(pr, body);
   } catch (e) {
     deps.warn(`comment on #${pr} failed: ${errorText(e)}`);
   }

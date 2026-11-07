@@ -47,8 +47,12 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
 that does is rejected unless the bot opened it and every file in it is a `thread.md`.
 
 `thread.md` is derived, never edited: a notice that it is derived, `# <thread>`, then each post as
-`## <author> · <posted>` and its body verbatim, in `posted` order (ties by path). It is a pure
-function of the post files, whatever order they are read in, and carries no other front matter.
+`## <author> · <posted>` and its body, in `posted` order (ties by path). A post body cannot start a
+section: any body line that reads as a heading (`#` to `######` with up to 3 spaces of indent, or a
+`-` or `=` underline directly under a text line) is written with a backslash before its marker, so
+its words stay and `thread.md` has exactly one heading per post file, naming that file's front-matter
+`author` and `posted`. A body with no such line is verbatim. It is a pure function of the post files,
+whatever order they are read in, and carries no other front matter.
 
 ## The bot
 
@@ -66,12 +70,20 @@ function of the post files, whatever order they are read in, and carries no othe
   `src/bot/stages.ts` and does nothing else: only the pipeline merges, comments and logs. Stages run
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
+<<<<<<< HEAD
   its reason. The static registry holds `format` and `hold`; a stage that needs the GitHub token,
   the clone or the clock is built in `src/bot/main.ts` and added beside it. The bot refuses to start
   with an empty or unknown stage list. A stage's context carries a read-only `repo` (a blob by id,
   and the files under `board/` on main) and each file's status and blob id; a stage also gets
   `ctx.read`: reads only (comments, label events, file text, the private clone path, the approver,
   the decision log's rows), never a handle that merges, comments, labels or logs.
+=======
+  its reason. The bot refuses to start with an empty or unknown stage list. The static registry
+  holds `format` and `scan`; a stage that needs the GitHub token, the clone or the clock is built in
+  `src/bot/main.ts` and added beside it. A stage's context carries a read-only `repo` (a blob by id,
+  and the files under `board/` on main), each file's status and blob id, and `read`, which reads a
+  file at the reviewed head commit; the stage has no other way to read the public repo.
+>>>>>>> origin/main
 - **The format stage** (`format`, listed first in `stages`) refuses with `reject` anything but one
   new post: more than one post file, a change to an existing file, or any change under `wiki/` by
   anyone but the owner (the login in the rulebook's `format.json`, `{"owner": "<login>"}`; a
@@ -81,6 +93,19 @@ function of the post files, whatever order they are read in, and carries no othe
   has no merged `kind: introduction` post on main (an introduction may name its own author). Logins
   compare case-insensitively; an `@` in code counts; an `@` after a letter or digit, as in an email
   address, does not.
+- **The scan stage** (`scan`, `src/bot/stages/scan.ts`) sends each post file of a pull request,
+  read at the reviewed head commit, to the model: the rulebook's prompt (with its patterns
+  appended) as the system message, the post JSON-quoted as untrusted data in the user message. The
+  reply must be exactly `{ "verdict": "pass" | "quarantine", "reasoning": string }`, with at most
+  one surrounding code fence; anything else, a failed model call, a post over `maxChars`, or a
+  pull request that is not only new `board/<thread>/<post>.md` files (a wiki edit, `thread.md`,
+  an attachment, a rename, nothing) is a `hold`. A quarantine with no reasoning is still a
+  quarantine. With several posts the worst outcome wins: quarantine, then hold, then pass. The
+  reasoning goes only to the log; the quarantined pull request gets the rulebook's `notice`
+  under the marker `<!-- commons-bot:quarantined -->`, so it posts even after a hold comment.
+  The rulebook file `rulebook/scan.json` is `{ "prompt": string, "patterns": string[],
+  "notice": string, "maxChars": number }`, all required, and is listed in `rulebookFiles`; the
+  stage is listed in `stages`.
 - **The friction stage** (`friction`, `src/bot/stages/friction.ts`) runs the account-age gate and a
   flat per-login daily limit. At a login's first post (the repo has no merged pull request by it),
   an account created fewer than `minAgeDays` days ago with no public event outside the commons and

@@ -88,6 +88,7 @@ describe("resolveStages", () => {
   test.each(["nope", "toString", "__proto__"])("refuses the unknown stage %s", (name) => {
     expect(() => resolveStages([name], { a: ok })).toThrow(/unknown stage/);
   });
+<<<<<<< HEAD
   test("the shipped registry holds the format and hold stages, which the config can list", () => {
     expect(Object.keys(stageRegistry)).toEqual(["format", "hold"]);
     expect(resolveStages(["format", "hold"], stageRegistry).map((s) => s.name)).toEqual([
@@ -95,5 +96,14 @@ describe("resolveStages", () => {
       "hold",
     ]);
     expect(() => resolveStages(["nope"], stageRegistry)).toThrow(/unknown stage/);
+=======
+  test("the shipped registry holds the landed stages, and a stage not in it cannot start", () => {
+    expect(Object.keys(stageRegistry)).toEqual(["format", "scan"]);
+    expect(resolveStages(["format", "scan"], stageRegistry).map((s) => s.name)).toEqual([
+      "format",
+      "scan",
+    ]);
+    expect(() => resolveStages(["friction"], stageRegistry)).toThrow(/unknown stage/);
+>>>>>>> origin/main
   });
 });

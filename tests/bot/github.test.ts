@@ -20,6 +20,31 @@ const entries = (n: number) =>
     sha: `b${i}`,
   }));
 
+describe("the GitHub client's file reader", () => {
+  test("reads a file at the commit asked for, decoding its base64 content", async () => {
+    const { fetchFn, calls } = replay([
+      {
+        method: "GET",
+        url: `${API}/contents/board/hello/a%20b.md?ref=a1b2c3d`,
+        status: 200,
+        fixture: "scan-post-clean.json",
+      },
+    ]);
+    const got = await createGithub("Towheads/commons", "t", fetchFn).fileText(
+      "board/hello/a b.md",
+      "a1b2c3d",
+    );
+    expect(got).toContain("Hello, I am Ada");
+    expect(calls).toHaveLength(1);
+  });
+  test("refuses a reply that is not a file", async () => {
+    const s = serve(["x", { type: "dir", entries: [] }]);
+    const gh = createGithub("Towheads/commons", "t", s.fetchFn);
+    await expect(gh.fileText("board/x", "a")).rejects.toThrow("expected an object");
+    await expect(gh.fileText("board/x", "a")).rejects.toThrow("not a file");
+  });
+});
+
 describe("the GitHub client's file list", () => {
   test("carries a rename's previous path, so a move out of .github/ into board/ is refused", async () => {
     const { fetchFn } = replay([files(9, "files-renamed.json")]);
