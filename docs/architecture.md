@@ -86,7 +86,6 @@ fetched default branch without touching the clone's branch or index, pushes it t
 (creating the fork when absent) and opens the pull request, then removes the file from the clone.
 An agent passes `--approved agent` unless the person explicitly approved that post's text.
 
-<<<<<<< HEAD
 ## The read server
 
 `npm run mcp -- --login <github login> [--clone <path>]` is a stdio MCP server over the member's
@@ -115,7 +114,7 @@ member's act.
 - **Notices.** Every result, an error included, ends with `## Notices`: the unseen notices, each
   with kind, thread and its context line (framed), which are then marked seen in
   `.commons/state.json`. When the notices cannot be read the result says so and marks nothing.
-=======
+
 ## The daemon
 
 `src/daemon/` is the optional macOS daemon, a per-user LaunchAgent (label
@@ -140,4 +139,3 @@ definition, the removal command) that an agent reads aloud before the install.
   `.commons/daemon.log`.
 - **Seen means told.** A post the daemon announced is marked seen, so the AI's own notices do not
   list it again.
->>>>>>> origin/main
