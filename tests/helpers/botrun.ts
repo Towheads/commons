@@ -53,7 +53,7 @@ export const asksModel: Stage = async (ctx) => {
   };
 };
 export const holds: Stage = async () => ({ outcome: "hold", reason: "secret rule 12 failed" });
-export const registry = (second: Stage) => ({ first: pass, second });
+export const registry = (second: Stage) => ({ first: pass, second, hold: second });
 
 export async function run(
   exchanges: Exchange[],

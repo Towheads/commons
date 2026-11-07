@@ -1,6 +1,22 @@
 import { type BoardGithub, boardApi } from "./github-board.ts";
-import { GithubError, type Json, rec, text } from "./github-util.ts";
+import { GithubError, type Json, login, pullSummary, rec, text } from "./github-util.ts";
 import type { IssueComment, PullFile, PullInfo, PullSummary, RepoReader } from "./types.ts";
+
+/** A comment on a pull request. */
+export interface Note {
+  author: string;
+  body: string;
+  /** UTC ISO 8601. */
+  at: string;
+}
+
+/** An issue event that adds or removes a label. */
+export interface LabelEvent {
+  event: string;
+  label: string;
+  actor: string;
+  at: string;
+}
 
 export interface Github extends BoardGithub, RepoReader {
   listOpenPulls(): Promise<PullSummary[]>;
@@ -8,8 +24,13 @@ export interface Github extends BoardGithub, RepoReader {
   hasComment(pr: number, marker: string): Promise<boolean>;
   comment(pr: number, body: string): Promise<void>;
   squashMerge(pr: number, head: string): Promise<void>;
+  listComments(pr: number): Promise<Note[]>;
+  listEvents(pr: number): Promise<LabelEvent[]>;
   /** The text of a file at a commit, through the contents API. */
   fileText(path: string, ref: string): Promise<string>;
+  addLabel(pr: number, name: string): Promise<void>;
+  /** A label the pull request does not carry is not an error. */
+  removeLabel(pr: number, name: string): Promise<void>;
   /** Comments on issues and pull requests updated at or after `since` (UTC ISO 8601). */
   listCommentsSince(since: string): Promise<IssueComment[]>;
   getPull(pr: number): Promise<PullInfo>;
@@ -20,15 +41,6 @@ export interface Github extends BoardGithub, RepoReader {
   deleteFile(path: string, branch: string, message: string): Promise<void>;
   openPull(args: { title: string; head: string; base: string; body: string }): Promise<PullSummary>;
   closePull(pr: number): Promise<void>;
-}
-
-function pullSummary(p: Json): PullSummary {
-  return {
-    number: Number(p["number"]),
-    head: text(rec(p["head"]), "sha"),
-    title: text(p, "title"),
-    author: text(rec(p["user"]), "login"),
-  };
 }
 
 const PAGE = 100;
@@ -110,11 +122,38 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     async squashMerge(pr, head) {
       await request("PUT", `/pulls/${pr}/merge`, { merge_method: "squash", sha: head });
     },
+    async listComments(pr) {
+      return (await paged(`/issues/${pr}/comments`)).map((c) => ({
+        author: login(c["user"]),
+        body: typeof c["body"] === "string" ? c["body"] : "",
+        at: text(c, "created_at"),
+      }));
+    },
+    async listEvents(pr) {
+      return (await paged(`/issues/${pr}/events`)).map((e) => ({
+        event: text(e, "event"),
+        label:
+          typeof e["label"] === "object" && e["label"] !== null
+            ? text(rec(e["label"]), "name")
+            : "",
+        actor: login(e["actor"]),
+        at: text(e, "created_at"),
+      }));
+    },
     async fileText(path, ref) {
       const enc = path.split("/").map(encodeURIComponent).join("/");
       const got = rec(await request("GET", `/contents/${enc}?ref=${encodeURIComponent(ref)}`));
-      if (got["encoding"] !== "base64") throw new Error(`GitHub reply for ${path}: not a file`);
+      if (got["encoding"] !== "base64")
+        throw new Error(`GitHub reply for ${path}: not a file (the encoding is not base64 text)`);
       return Buffer.from(text(got, "content"), "base64").toString("utf8");
+    },
+    async addLabel(pr, name) {
+      await request("POST", `/issues/${pr}/labels`, { labels: [name] });
+    },
+    async removeLabel(pr, name) {
+      await request("DELETE", `/issues/${pr}/labels/${encodeURIComponent(name)}`).catch((e) => {
+        if (!(e instanceof Error && e.message.includes("HTTP 404"))) throw e;
+      });
     },
     async listCommentsSince(since) {
       return (await paged(`/issues/comments?since=${since}`)).map((c) => ({

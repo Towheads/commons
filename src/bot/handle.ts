@@ -11,6 +11,7 @@ import type {
   NamedStage,
   PullSummary,
   Rulebook,
+  StageRead,
 } from "./types.ts";
 
 export interface HandleDeps {
@@ -20,6 +21,8 @@ export interface HandleDeps {
   stages: readonly NamedStage[];
   model: ModelClient;
   rulebook: Rulebook;
+  /** What a stage reaches beyond GitHub, the log and the clock. */
+  env: Pick<StageRead, "privateClonePath" | "approver" | "rows">;
   /** The commons-private clone, where the quarantine record is. */
   clonePath: string;
   appendRow: (row: DecisionRow) => Promise<void>;
@@ -71,15 +74,25 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
     decision = await logged(deps, row, skip);
     if (decision.outcome === "pass") decision = await merge(deps, pull, row);
   } else {
-    const read = (path: string) => deps.github.fileText(path, pull.head);
+    const gh = deps.github;
+    const world: StageRead = {
+      github: {
+        listComments: (n) => gh.listComments(n),
+        listEvents: (n) => gh.listEvents(n),
+        fileText: (path, ref) => gh.fileText(path, ref),
+      },
+      ...deps.env,
+    };
+    const read = (path: string) => gh.fileText(path, pull.head);
     decision = await runPipeline(
       deps.stages,
       {
         ...pull,
         files,
         rulebook: deps.rulebook,
-        repo: { blob: (sha) => deps.github.blob(sha), mainBoard: () => deps.github.mainBoard() },
+        repo: { blob: (sha) => gh.blob(sha), mainBoard: () => gh.mainBoard() },
         read,
+        world,
       },
       deps,
     );

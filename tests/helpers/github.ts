@@ -30,6 +30,10 @@ export function stubGithub(overrides: Partial<Github>): Github {
     "putFile",
     "firstAuthor",
     "closePull",
+    "listComments",
+    "listEvents",
+    "addLabel",
+    "removeLabel",
     "blob",
     "mainBoard",
   ] as const;

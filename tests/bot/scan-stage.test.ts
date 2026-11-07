@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { parseVerdict, scan } from "../../src/bot/stages/scan.ts";
-import type { ModelClient, PullContext } from "../../src/bot/types.ts";
+import type { ModelClient, PullContext, StageRead } from "../../src/bot/types.ts";
 import { fixture } from "../helpers/replay.ts";
 
 const rules = JSON.parse(fixture("scan-rulebook.json")) as Record<string, unknown>;
@@ -47,6 +47,7 @@ function ctx(paths: { path: string; previous?: string }[], says: string[], over 
     model,
     rulebook: { "scan.json": { ...rules, ...over } },
     read: async (p) => `text of ${p}`,
+    world: {} as unknown as StageRead,
   };
   return { c, asked };
 }

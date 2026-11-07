@@ -3,6 +3,7 @@ import type {
   PullFile,
   RepoReader,
   Rulebook,
+  StageRead,
   StageResult,
   TreeEntry,
 } from "../../src/bot/types.ts";
@@ -87,6 +88,7 @@ export async function runFormat(s: Scenario): Promise<StageResult & { reads: str
     repo,
     read: async () => "",
     model: { name: "m", chat: async () => "" },
+    world: {} as unknown as StageRead,
   });
   return { ...got, reads };
 }

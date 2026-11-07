@@ -61,6 +61,22 @@ describe("parseConfig", () => {
   });
 });
 
+describe("the approver key and the hold stage", () => {
+  const withHold = { ...base, stages: ["first", "hold"], approver: "travis" };
+  test("is read when given, and absent from a config that does not list hold", () => {
+    expect(parseConfig(JSON.stringify(withHold)).approver).toBe("travis");
+    expect("approver" in parseConfig(JSON.stringify(base))).toBe(false);
+  });
+  test.each([
+    ["hold listed with no approver", { ...withHold, approver: undefined }, /approver is required/],
+    ["hold listed with an empty approver", { ...withHold, approver: " " }, /approver/],
+    ["hold listed with an approver that is not a string", { ...withHold, approver: 7 }, /approver/],
+    ["hold not last", { ...withHold, stages: ["hold", "first"] }, /last stage/],
+  ])("refuses %s", (_name, cfg, message) => {
+    expect(() => parseConfig(JSON.stringify(cfg))).toThrow(message);
+  });
+});
+
 describe("resolveStages", () => {
   const ok: Stage = async () => ({ outcome: "pass", reason: "" });
   test("returns the stages in the configured order", () => {
@@ -73,10 +89,10 @@ describe("resolveStages", () => {
     expect(() => resolveStages([name], { a: ok })).toThrow(/unknown stage/);
   });
   test("the shipped registry holds the landed stages, and a stage not in it cannot start", () => {
-    expect(Object.keys(stageRegistry)).toEqual(["format", "scan", "agent-loop"]);
+    expect(Object.keys(stageRegistry)).toEqual(["format", "scan", "agent-loop", "hold"]);
     expect(
-      resolveStages(["format", "scan", "agent-loop"], stageRegistry).map((s) => s.name),
-    ).toEqual(["format", "scan", "agent-loop"]);
+      resolveStages(["format", "scan", "agent-loop", "hold"], stageRegistry).map((s) => s.name),
+    ).toEqual(["format", "scan", "agent-loop", "hold"]);
     expect(() => resolveStages(["friction"], stageRegistry)).toThrow(/unknown stage/);
   });
 });

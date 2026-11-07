@@ -1,3 +1,5 @@
+import type { PullSummary } from "./types.ts";
+
 export class GithubError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -21,3 +23,20 @@ export function text(o: Json, key: string): string {
 
 export const missing = (e: unknown, ...codes: number[]) =>
   e instanceof GithubError && codes.includes(e.status);
+
+/** A login that may be null in GitHub's reply (a deleted account). */
+export function login(v: unknown): string {
+  return typeof v === "object" && v !== null && typeof (v as Json)["login"] === "string"
+    ? ((v as Json)["login"] as string)
+    : "";
+}
+
+/** A pull request from GitHub's reply. */
+export function pullSummary(p: Json): PullSummary {
+  return {
+    number: Number(p["number"]),
+    head: text(rec(p["head"]), "sha"),
+    title: text(p, "title"),
+    author: text(rec(p["user"]), "login"),
+  };
+}

@@ -88,6 +88,62 @@ describe("the GitHub client's file list", () => {
   });
 });
 
+describe("the GitHub client's reads and writes for the hold stage", () => {
+  const gh = (fetchFn: typeof fetch) => createGithub("Towheads/commons", "t", fetchFn);
+  test("lists comments and label events with their authors and times; a deleted account has no login", async () => {
+    const s = serve([
+      [
+        { user: { login: "travis" }, body: "approve", created_at: "2026-11-07T09:00:00Z" },
+        { user: null, created_at: "2026-11-07T09:01:00Z" },
+      ],
+      [
+        {
+          event: "labeled",
+          label: { name: "approved" },
+          actor: { login: "travis" },
+          created_at: "2026-11-07T09:02:00Z",
+        },
+        { event: "closed", actor: null, created_at: "2026-11-07T09:03:00Z" },
+      ],
+    ]);
+    const g = gh(s.fetchFn);
+    expect(await g.listComments(7)).toEqual([
+      { author: "travis", body: "approve", at: "2026-11-07T09:00:00Z" },
+      { author: "", body: "", at: "2026-11-07T09:01:00Z" },
+    ]);
+    expect(await g.listEvents(7)).toEqual([
+      { event: "labeled", label: "approved", actor: "travis", at: "2026-11-07T09:02:00Z" },
+      { event: "closed", label: "", actor: "", at: "2026-11-07T09:03:00Z" },
+    ]);
+    expect(s.urls[1]).toBe(`${API}/issues/7/events?per_page=100&page=1`);
+  });
+  test("reads a file at a commit as text, and refuses a reply that is not base64", async () => {
+    const s = serve([
+      { encoding: "base64", content: Buffer.from("héllo").toString("base64") },
+      { encoding: "none", content: "" },
+    ]);
+    const g = gh(s.fetchFn);
+    expect(await g.fileText("board/a b/x.md", "abc")).toBe("héllo");
+    expect(s.urls[0]).toBe(`${API}/contents/board/a%20b/x.md?ref=abc`);
+    await expect(g.fileText("board/x.md", "abc")).rejects.toThrow(/base64/);
+  });
+  test("adds a label, and removes one, tolerating a label the pull request does not carry", async () => {
+    const calls: [string, string, string | undefined][] = [];
+    const answers = [200, 200, 404, 500];
+    const fetchFn = (async (u: string, init: RequestInit) => {
+      calls.push([init.method ?? "", String(u), init.body as string | undefined]);
+      return new Response("[]", { status: answers[calls.length - 1] ?? 200 });
+    }) as unknown as typeof fetch;
+    const g = gh(fetchFn);
+    await g.addLabel(7, "first-post-today");
+    await g.removeLabel(7, "first-post-today");
+    await g.removeLabel(7, "first-post-today");
+    await expect(g.removeLabel(7, "first-post-today")).rejects.toThrow(/HTTP 500/);
+    expect(calls[0]).toEqual(["POST", `${API}/issues/7/labels`, '{"labels":["first-post-today"]}']);
+    expect(calls[1]?.slice(0, 2)).toEqual(["DELETE", `${API}/issues/7/labels/first-post-today`]);
+  });
+});
+
 describe("the GitHub client's reads of the public repo", () => {
   const gh = (s: ReturnType<typeof serve>) => createGithub("Towheads/commons", "t", s.fetchFn);
   const b64 = (t: string) => ({ encoding: "base64", content: Buffer.from(t).toString("base64") });

@@ -61,7 +61,8 @@ whatever order they are read in, and carries no other front matter.
 - **Config** is one JSON file: `repo`, `owner` (the GitHub login whose `retract` and `lift` comments count), `tokenEnv` (the name of the environment variable that holds
   the GitHub token; the token is never in the file), `pollSeconds`, `retryHoldMinutes`, `stages`
   (ordered stage names), `privateClonePath`, `rulebookFiles`, `logPath`, and `model.baseUrl`,
-  `model.name`, `model.timeoutMs`. The model is config, never code.
+  `model.name`, `model.timeoutMs`, and `approver` (a GitHub login, required when `stages` lists
+  `hold`). The model is config, never code.
 - **The watcher** polls `repo` for open pull requests every `pollSeconds`. A pull request that
   changes any path outside `board/` and `wiki/` is refused. The others run through the stages.
 - **One stage interface.** A `Stage` is `(ctx) => Promise<{ outcome, reason }>`, `outcome` being
@@ -70,11 +71,13 @@ whatever order they are read in, and carries no other front matter.
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
   its reason. The bot refuses to start with an empty or unknown stage list. The static registry
-  holds `format`, `scan` and `agent-loop`; a stage that needs the GitHub token, the clone or the
-  clock is built in `src/bot/main.ts` and added beside it. A stage's context carries a read-only
+  holds `format`, `scan`, `agent-loop` and `hold`; a stage that needs the GitHub token, the clone or
+  the clock is built in `src/bot/main.ts` and added beside it. A stage's context carries a read-only
   `repo` (a blob by id, and the files under `board/` on main), each file's status and blob id, and
   `read`, which reads a file at the reviewed head commit; the stage has no other way to read the
-  public repo.
+  public repo. It also carries `world`: reads only (comments, label events, file text, the private
+  clone path, the approver, the decision log's rows), never a handle that merges, comments, labels
+  or logs.
 - **The format stage** (`format`, listed first in `stages`) refuses with `reject` anything but one
   new post: more than one post file, a change to an existing file, or any change under `wiki/` by
   anyone but the owner (the login in the rulebook's `format.json`, `{"owner": "<login>"}`; a
@@ -117,7 +120,8 @@ whatever order they are read in, and carries no other front matter.
   written, so the file does not grow with repeated posting. Any GitHub failure is a `hold`.
 - **Merge.** When every stage passes the bot squash merges through the GitHub API, pinned to the
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
-  and no reason; the reason goes only to the log.
+  and no reason; the reason goes only to the log. The one exception is the queue's rank comment
+  (below), which carries the model's one-line reason for a first post.
 - **The rulebook** is JSON files under `<privateClonePath>/rulebook/`, listed in `rulebookFiles`,
   read afresh on every pass. A clone path that is absent, or a file that is missing or does not
   parse, stops the pass with an error naming the path.
@@ -156,6 +160,39 @@ whatever order they are read in, and carries no other front matter.
 - **Comments** are read from the repository since a cursor kept as a log row (stage `comments`);
   the first pass starts at now. Each comment is acted on once, found by a row whose `head` is
   `comment:<id>`.
+
+## The hold stage and the queue
+
+`hold` is registered in `src/bot/stages/hold.ts` and configured last: the bot refuses to start with
+`hold` listed and no `approver`, or with `hold` not last.
+
+- **First post.** A pull request, board or wiki, whose author has no approved post is `hold` with
+  reason `first-post`; Travis's own is no exception. An author in the approved file passes.
+- **Approved logins** are `<privateClonePath>/approved/logins.json`, a JSON list of lowercased
+  logins, written by the bot and never committed or pushed. A missing file is empty; one that does
+  not parse holds the post. If the clone is lost every member is held once more.
+- **The word.** A comment by the `approver` whose whole text, trimmed and case folded, is `approve`,
+  or the label `approved` applied by the approver, releases the hold: the login is recorded as
+  approved and the post merges. It counts only if made after the bot's first `first-post` hold on
+  the current head commit, so a push needs the word again. The same from anyone else does nothing.
+- **The queue** (`src/bot/queue.ts`), run once at the end of every pass by `runCycle` (when the
+  config lists the hold stage), after every open pull request of the pass is decided, never by the
+  stage or the handler, shows at most ten held first posts per UTC day. It reads the log afresh, so
+  one ranking covers every post held in the pass. A queue that fails is reported and never fails
+  the pass or releases a hold. A shown post
+  gets the label `first-post-today` and a comment, marked `<!-- commons-bot:rank day=... -->`, with
+  its rank, the model's one-line reason (at most 200 characters, mentions and links stripped) and,
+  when the model says so, the held post it nearly duplicates. Waiting posts go first in their
+  earlier order, then new ones ranked by the model, at most forty per ranking; the rest wait for a
+  later day, and while fewer than ten are shown the queue tops up through the day. If the model
+  call fails, or its reply is unparseable, omits or repeats a post or names an unknown one, the batch
+  is ordered by the posts' `posted` (ties by number), each comment says the model was unavailable,
+  and no post is dropped. A shown post is not shown again; it stays open and approvable. The first
+  pass of a new day removes yesterday's label, even when no pull request was decided in it. A post shown today is decided again every pass, so
+  the word merges it within one cycle; other held posts wait for `retryHoldMinutes`.
+- **Queue rows** are decision-log rows with stage `queue`, outcome `hold` and a JSON reason: `state`
+  (`shown`, `waiting` or `expired`), `day`, `pos`, and for a shown post `rank`, `why`, `duplicateOf`.
+  They are the only queue state.
 
 ## Posting
 

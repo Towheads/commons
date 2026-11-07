@@ -1,0 +1,15 @@
+{
+  "id": "chatcmpl-2",
+  "object": "chat.completion",
+  "model": "qwen-moderation",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"ranking\": [{\"pr\": 7, \"reason\": \"A short hello from a new member @all\", \"duplicateOf\": null}]}"
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}

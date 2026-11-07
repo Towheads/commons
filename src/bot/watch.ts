@@ -3,11 +3,12 @@ import { needsDecision, readRows } from "./decision-log.ts";
 import { type DeriveDeps, derive } from "./derive.ts";
 import { type HandleDeps, handlePull } from "./handle.ts";
 import { errorText } from "./pipeline.ts";
+import { admit, dayOf, shownOn } from "./queue.ts";
 import { loadRulebook } from "./rulebook.ts";
-import type { Config } from "./types.ts";
+import type { Config, World } from "./types.ts";
 
 export interface CycleDeps
-  extends Omit<HandleDeps, "rulebook" | "botLogin" | "clonePath">,
+  extends Omit<HandleDeps, "rulebook" | "botLogin" | "clonePath" | "env">,
     DeriveDeps {
   config: Config;
 }
@@ -36,6 +37,13 @@ export async function runCycle(deps: CycleDeps): Promise<number> {
   }
   const rows = await readRows(config.logPath);
   const retryMs = config.retryHoldMinutes * 60_000;
+  const env = {
+    privateClonePath: config.privateClonePath,
+    approver: config.approver,
+    rows: () => readRows(config.logPath),
+  };
+  // A post shown in today's queue is looked at every pass, so the word releases it within one cycle.
+  const shown = shownOn(rows, dayOf(deps.now()));
   const botLogin = await deps.github.login();
   try {
     await derive(deps, rows, botLogin);
@@ -44,15 +52,31 @@ export async function runCycle(deps: CycleDeps): Promise<number> {
   }
   let handled = 0;
   for (const pull of await deps.github.listOpenPulls()) {
-    if (!needsDecision(rows, pull.number, pull.head, deps.now(), retryMs)) continue;
+    const wait = shown.has(pull.number) ? 0 : retryMs;
+    if (!needsDecision(rows, pull.number, pull.head, deps.now(), wait)) continue;
     try {
-      await handlePull({ ...deps, rulebook, clonePath, botLogin }, pull);
+      await handlePull({ ...deps, rulebook, clonePath, botLogin, env }, pull);
       handled++;
     } catch (e) {
       deps.warn(`#${pull.number} not decided: ${errorText(e)}`);
     }
   }
+  await runQueue(deps, env);
   return handled;
+}
+
+/**
+ * Tops up the daily queue once per pass, after every pull request of the pass is decided, so one
+ * ranking covers all the posts held in it and the first pass of a new UTC day relabels even when
+ * nothing was held. A queue that fails is reported; it never fails the pass or releases a hold.
+ */
+async function runQueue(deps: CycleDeps, env: Pick<World, "privateClonePath" | "rows">) {
+  if (!deps.config.stages.includes("hold")) return;
+  try {
+    await admit({ ...deps, ...env });
+  } catch (e) {
+    deps.warn(`queue not run: ${errorText(e)}`);
+  }
 }
 
 /** Polls until `stop` says so. A pass that throws is reported and tried again after the interval. */

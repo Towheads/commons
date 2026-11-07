@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { agentLoop } from "../../src/bot/stages/agent-loop.ts";
-import type { PullContext } from "../../src/bot/types.ts";
+import type { PullContext, StageRead } from "../../src/bot/types.ts";
 
 type Kind = "agent" | "human";
 type Posted = [login: string, kind: Kind];
@@ -38,6 +38,7 @@ function ctx(opts: {
     files: paths.map((path) => ({ path, status: "added", sha: `sha:${path}` })),
     rulebook: opts.n === undefined ? {} : { "agent-loop.json": { alternatingPosts: opts.n } },
     model: { name: "m", chat: async () => "" },
+    world: {} as unknown as StageRead,
     read: async (path) => {
       throw new Error(`the stage does not read ${path} from the clone`);
     },
