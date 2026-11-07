@@ -11,7 +11,9 @@ function setup(failOn: string | undefined) {
   const deps: HandleDeps = {
     github: stubGithub({
       listOpenPulls: async () => [],
-      listFiles: async () => [{ path: "board/x/a.md" }],
+      listFiles: async () => [{ path: "board/x/a.md", status: "added", sha: "b1" }],
+      blob: async () => "",
+      mainBoard: async () => [],
       hasComment: async () => false,
       comment: async () => {
         events.push("comment");
@@ -57,7 +59,7 @@ describe("the merge row", () => {
 });
 
 describe("the scope refusal's row", () => {
-  const outside = { path: ".github/x.yml" };
+  const outside = { path: ".github/x.yml", status: "modified", sha: "b2" };
   test("is a reject when its row is written", async () => {
     const s = setup(undefined);
     s.deps.github.listFiles = async () => [outside];

@@ -1,0 +1,36 @@
+{
+  "sha": "t0",
+  "truncated": false,
+  "tree": [
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "r0"
+    },
+    {
+      "path": "board",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d0"
+    },
+    {
+      "path": "board/welcome",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d1"
+    },
+    {
+      "path": "board/welcome/20261101T090000Z-grace.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "g1g1g1"
+    },
+    {
+      "path": "wiki/index.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "w0"
+    }
+  ]
+}
