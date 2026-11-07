@@ -1,5 +1,6 @@
 import type { Github } from "./github.ts";
 import { errorText, runPipeline } from "./pipeline.ts";
+import { isQuarantined, noticeOnce } from "./quarantine.ts";
 import { outOfScopePaths } from "./scope.ts";
 import type {
   Decision,
@@ -15,6 +16,8 @@ export interface HandleDeps {
   stages: readonly NamedStage[];
   model: ModelClient;
   rulebook: Rulebook;
+  /** The commons-private clone, where the quarantine record is. */
+  clonePath: string;
   appendRow: (row: DecisionRow) => Promise<void>;
   now: () => Date;
   warn: (message: string) => void;
@@ -25,12 +28,12 @@ const HELD_MARKER = "<!-- commons-bot:held -->";
 const HELD_COMMENT = `${HELD_MARKER}\nThis pull request is held for review. It has not been merged.`;
 
 /**
- * Decides one pull request: refuse a path outside board/ and wiki/, else run the stages, and
+ * Decides one pull request: a quarantined author is `quarantine` before anything else, even the
+ * scope check; else refuse a path outside board/ and wiki/, else run the stages, and
  * squash merge only when all pass. The reason of a non-pass goes to the private log, never the
  * comment. The merge row is written before the merge, so a merge is never unlogged.
  */
 export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<Decision> {
-  const files = await deps.github.listFiles(pull.number);
   const row = (stage: string, d: Omit<Decision, "stage">): DecisionRow => ({
     pr: pull.number,
     stage,
@@ -40,6 +43,8 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
     at: deps.now().toISOString(),
     head: pull.head,
   });
+  if (await isQuarantined(deps.clonePath, pull.author)) return quarantined(deps, pull, row);
+  const files = await deps.github.listFiles(pull.number);
   const outside = outOfScopePaths(files);
   let decision: Decision;
   if (outside.length > 0) {
@@ -65,11 +70,29 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
   return decision;
 }
 
-async function merge(
-  deps: HandleDeps,
-  pull: PullSummary,
-  row: (stage: string, d: Omit<Decision, "stage">) => DecisionRow,
-): Promise<Decision> {
+type RowOf = (stage: string, d: Omit<Decision, "stage">) => DecisionRow;
+
+/** The account-level block: logged, never merged, the member told once and how to appeal. */
+async function quarantined(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<Decision> {
+  let decision: Decision = {
+    stage: "quarantine",
+    outcome: "quarantine",
+    reason: `${pull.author} is quarantined`,
+  };
+  try {
+    await deps.appendRow(row("quarantine", decision));
+  } catch (e) {
+    decision = {
+      stage: "quarantine",
+      outcome: "hold",
+      reason: `decision log write failed: ${errorText(e)}`,
+    };
+  }
+  await noticeOnce(deps, pull.number, pull.head);
+  return decision;
+}
+
+async function merge(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<Decision> {
   const pass = { outcome: "pass", reason: `squash merging at ${pull.head}` } as const;
   try {
     await deps.appendRow(row("merge", pass));
