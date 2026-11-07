@@ -10,7 +10,7 @@ import {
   type StageResult,
 } from "../../src/bot/types.ts";
 
-<<<<<<< HEAD
+const repo = { blob: async () => "", mainBoard: async () => [] };
 const pull = {
   number: 7,
   head: "abc",
@@ -18,12 +18,9 @@ const pull = {
   author: "ada",
   files: [],
   rulebook: {},
+  repo,
   read: async () => "",
 };
-=======
-const repo = { blob: async () => "", mainBoard: async () => [] };
-const pull = { number: 7, head: "abc", title: "t", author: "ada", files: [], rulebook: {}, repo };
->>>>>>> origin/main
 const model: ModelClient = { name: "qwen", chat: async () => "ok" };
 
 function setup(appendRow?: (row: DecisionRow) => Promise<void>) {
@@ -83,11 +80,7 @@ describe("the stages run in order and stop at the first that does not pass", () 
       });
     }
   }
-<<<<<<< HEAD
-  test("a stage's context holds the pull request, rulebook, model and a reader, and no merge, comment or log handle", async () => {
-=======
-  test("a stage's context holds the pull request, rulebook, model and a read-only repo reader, and no merge, comment or log handle", async () => {
->>>>>>> origin/main
+  test("a stage's context holds the pull request, rulebook, model, a read-only repo reader and a head-commit reader, and no merge, comment or log handle", async () => {
     let keys: string[] = [];
     let modelKeys: string[] = [];
     let repoKeys: string[] = [];
@@ -105,11 +98,8 @@ describe("the stages run in order and stop at the first that does not pass", () 
       "head",
       "model",
       "number",
-<<<<<<< HEAD
       "read",
-=======
       "repo",
->>>>>>> origin/main
       "rulebook",
       "title",
     ]);
