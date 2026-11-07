@@ -1,4 +1,5 @@
 import type { Github } from "./github.ts";
+import { guardThreadFiles } from "./guard.ts";
 import { errorText, runPipeline } from "./pipeline.ts";
 import { noticeOnce, recordState } from "./quarantine.ts";
 import { outOfScopePaths } from "./scope.ts";
@@ -14,6 +15,8 @@ import type {
 
 export interface HandleDeps {
   github: Github;
+  /** The bot's own login: the owner of the token. */
+  botLogin: string;
   stages: readonly NamedStage[];
   model: ModelClient;
   rulebook: Rulebook;
@@ -37,7 +40,7 @@ const HELD_COMMENT = `${HELD_MARKER}\nThis pull request is held for review. It h
  * comment. The merge row is written before the merge, so a merge is never unlogged.
  */
 export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<Decision> {
-  const row = (stage: string, d: Omit<Decision, "stage">): DecisionRow => ({
+  const row: RowOf = (stage, d) => ({
     pr: pull.number,
     stage,
     model: null,
@@ -52,22 +55,21 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
     throw new Error(`the quarantine record for ${pull.author} cannot be read; nothing decided`);
   const files = await deps.github.listFiles(pull.number);
   const outside = outOfScopePaths(files);
+  const guard = guardThreadFiles(files, pull.author, deps.botLogin);
   let decision: Decision;
   if (outside.length > 0) {
-    decision = {
-      stage: "scope",
-      outcome: "reject",
-      reason: `paths outside board/ and wiki/: ${outside.join(", ")}`,
-    };
-    try {
-      await deps.appendRow(row("scope", decision));
-    } catch (e) {
-      decision = {
-        stage: "scope",
-        outcome: "hold",
-        reason: `decision log write failed: ${errorText(e)}`,
-      };
-    }
+    const reason = `paths outside board/ and wiki/: ${outside.join(", ")}`;
+    decision = await logged(deps, row, { stage: "scope", outcome: "reject", reason });
+  } else if (guard.kind === "reject") {
+    decision = await logged(deps, row, { stage: "guard", ...guard });
+  } else if (guard.kind === "derived") {
+    const skip = {
+      stage: "derived",
+      outcome: "pass",
+      reason: "the bot's own thread.md; stages skipped",
+    } as const;
+    decision = await logged(deps, row, skip);
+    if (decision.outcome === "pass") decision = await merge(deps, pull, row);
   } else {
     const gh = deps.github;
     const read: StageRead = {
@@ -97,22 +99,27 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
 
 type RowOf = (stage: string, d: Omit<Decision, "stage">) => DecisionRow;
 
-/** The account-level block: logged, never merged, the member told once and how to appeal. */
-async function quarantined(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<Decision> {
-  let decision: Decision = {
-    stage: "quarantine",
-    outcome: "quarantine",
-    reason: `${pull.author} is quarantined`,
-  };
+/** Writes the decision's row; a row that cannot be written turns it into a hold. */
+async function logged(deps: HandleDeps, row: RowOf, decision: Decision): Promise<Decision> {
   try {
-    await deps.appendRow(row("quarantine", decision));
+    await deps.appendRow(row(decision.stage, decision));
+    return decision;
   } catch (e) {
-    decision = {
-      stage: "quarantine",
+    return {
+      stage: decision.stage,
       outcome: "hold",
       reason: `decision log write failed: ${errorText(e)}`,
     };
   }
+}
+
+/** The account-level block: logged, never merged, the member told once and how to appeal. */
+async function quarantined(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<Decision> {
+  const decision = await logged(deps, row, {
+    stage: "quarantine",
+    outcome: "quarantine",
+    reason: `${pull.author} is quarantined`,
+  });
   await noticeOnce(deps, pull.number, pull.head);
   return decision;
 }

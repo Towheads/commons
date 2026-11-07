@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { type Json, login, pullSummary, rec, text } from "./github-json.ts";
 import type { IssueComment, PullFile, PullInfo, PullSummary, RepoReader } from "./types.ts";
 
@@ -18,6 +19,13 @@ export interface LabelEvent {
 }
 
 export interface Github extends RepoReader {
+=======
+import { type BoardGithub, boardApi } from "./github-board.ts";
+import { GithubError, type Json, rec, text } from "./github-util.ts";
+import type { IssueComment, PullFile, PullInfo, PullSummary, RepoReader } from "./types.ts";
+
+export interface Github extends BoardGithub, RepoReader {
+>>>>>>> origin/main
   listOpenPulls(): Promise<PullSummary[]>;
   listFiles(pr: number): Promise<PullFile[]>;
   hasComment(pr: number, marker: string): Promise<boolean>;
@@ -42,6 +50,18 @@ export interface Github extends RepoReader {
   closePull(pr: number): Promise<void>;
 }
 
+<<<<<<< HEAD
+=======
+function pullSummary(p: Json): PullSummary {
+  return {
+    number: Number(p["number"]),
+    head: text(rec(p["head"]), "sha"),
+    title: text(p, "title"),
+    author: text(rec(p["user"]), "login"),
+  };
+}
+
+>>>>>>> origin/main
 const PAGE = 100;
 
 /** The GitHub REST calls the bot makes, all under /repos/<repo>. Nothing else is reachable from here. */
@@ -60,7 +80,7 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     });
     if (!res.ok) {
       const detail = (await res.text().catch(() => "")).slice(0, 200);
-      throw new Error(`GitHub ${method} ${path}: HTTP ${res.status} ${detail}`);
+      throw new GithubError(`GitHub ${method} ${path}: HTTP ${res.status} ${detail}`, res.status);
     }
     return res.status === 204 ? undefined : res.json();
   }
@@ -77,9 +97,11 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     return all;
   }
 
+  const io = { request, paged, fetchFn, token };
   const blobs = new Map<string, string>();
 
   return {
+    ...boardApi(io),
     async blob(sha) {
       const known = blobs.get(sha);
       if (known !== undefined) return known;

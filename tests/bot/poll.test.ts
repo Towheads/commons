@@ -1,10 +1,15 @@
 import { writeFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
+<<<<<<< HEAD
 import { appendRow, readRows } from "../../src/bot/decision-log.ts";
 import { hold } from "../../src/bot/stages/hold.ts";
 import { type CycleDeps, runCycle, watch } from "../../src/bot/watch.ts";
 import { botDirs, heldRow, holdWorld, sampleConfig } from "../helpers/bot.ts";
 import { API, comments, files, holds, pulls, run } from "../helpers/botrun.ts";
+=======
+import { type CycleDeps, runCycle, watch } from "../../src/bot/watch.ts";
+import { botDirs, sampleConfig } from "../helpers/bot.ts";
+>>>>>>> origin/main
 
 /** A watcher whose GitHub fails on its first pass and is empty after; `stop` flips after `passes`. */
 function setup(passes: number, pollSeconds = 60) {
@@ -13,6 +18,9 @@ function setup(passes: number, pollSeconds = 60) {
   const deps = {
     config: { ...sampleConfig(dirs.clone, dirs.logPath), pollSeconds },
     github: {
+      login: async () => "commons-bot",
+      mainHead: async () => "c0ffee",
+      tree: async () => [],
       async listOpenPulls() {
         state.passes++;
         if (state.passes === 1) throw new Error("GitHub is down");
@@ -50,6 +58,7 @@ describe("watch, the polling loop", () => {
   });
 });
 
+<<<<<<< HEAD
 describe("a post shown in today's queue", () => {
   const stamp = (d: Date) => d.toISOString();
   const seeded = (shown: boolean) => {
@@ -169,5 +178,35 @@ describe("the daily queue, run once by each pass", () => {
     const deps = { ...c.deps, github, config: { ...c.deps.config, stages: ["first"] } };
     await runCycle(deps);
     expect(lists).toBe(1);
+=======
+describe("runCycle when the derive pass fails", () => {
+  test("warns, and still reads and decides the open pull requests", async () => {
+    const dirs = botDirs();
+    const listed: string[] = [];
+    const warnings: string[] = [];
+    const deps = {
+      config: sampleConfig(dirs.clone, dirs.logPath),
+      github: {
+        login: async () => "commons-bot",
+        listCommentsSince: async () => [],
+        mainHead: async () => {
+          throw new Error("main unreadable");
+        },
+        tree: async () => [],
+        async listOpenPulls() {
+          listed.push("listOpenPulls");
+          return [{ number: 9, head: "abc123", title: "t", author: "someone", draft: false }];
+        },
+      },
+      appendRow: async () => {},
+      warn: (m: string) => warnings.push(m),
+      now: () => new Date(),
+    } as unknown as CycleDeps;
+    const handled = await runCycle(deps);
+    expect(listed).toEqual(["listOpenPulls"]);
+    expect(warnings[0]).toBe("derive failed: main unreadable");
+    expect(warnings[1]).toMatch(/^#9 not decided: /);
+    expect(handled).toBe(0);
+>>>>>>> origin/main
   });
 });

@@ -9,6 +9,7 @@ const pull = { number: 7, head: "a1b2c3d", title: "t", author: "ada" };
 function setup(failOn: string | undefined) {
   const events: string[] = [];
   const deps: HandleDeps = {
+    botLogin: "commons-bot",
     github: stubGithub({
       listOpenPulls: async () => [],
       listFiles: async () => [{ path: "board/x/a.md", status: "added", sha: "b1" }],

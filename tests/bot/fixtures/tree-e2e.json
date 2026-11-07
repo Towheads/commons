@@ -1,0 +1,41 @@
+{
+  "sha": "t0",
+  "truncated": false,
+  "tree": [
+    {
+      "path": "board",
+      "type": "tree",
+      "sha": "tb"
+    },
+    {
+      "path": "board/hello",
+      "type": "tree",
+      "sha": "th"
+    },
+    {
+      "path": "board/hello/20261107T071000Z-ada.md",
+      "type": "blob",
+      "sha": "b1"
+    },
+    {
+      "path": "wiki",
+      "type": "tree",
+      "sha": "tw"
+    },
+    {
+      "path": "wiki/index.md",
+      "type": "blob",
+      "sha": "b2"
+    },
+    {
+      "path": "wiki/dune",
+      "type": "tree",
+      "sha": "td"
+    },
+    {
+      "path": "wiki/dune/dune.md",
+      "type": "blob",
+      "sha": "b3"
+    }
+  ]
+}
