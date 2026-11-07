@@ -143,7 +143,8 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     async fileText(path, ref) {
       const enc = path.split("/").map(encodeURIComponent).join("/");
       const got = rec(await request("GET", `/contents/${enc}?ref=${encodeURIComponent(ref)}`));
-      if (got["encoding"] !== "base64") throw new Error(`GitHub reply for ${path}: not a file (the encoding is not base64 text)`);
+      if (got["encoding"] !== "base64")
+        throw new Error(`GitHub reply for ${path}: not a file (the encoding is not base64 text)`);
       return Buffer.from(text(got, "content"), "base64").toString("utf8");
     },
     async addLabel(pr, name) {
