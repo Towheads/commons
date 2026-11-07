@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { credentialToken, parseGithubRemote } from "../../src/post/gitops.ts";
+import { credentialToken, parseGithubRemote, pushCommit } from "../../src/post/gitops.ts";
 
 const UP = { owner: "Towheads", repo: "commons" };
 
@@ -52,5 +52,61 @@ describe("credentialToken", () => {
 
   test("returns undefined when git cannot fill a credential", () => {
     expect(credentialToken(repo)).toBeUndefined();
+  });
+});
+
+describe("pushCommit", () => {
+  let root: string;
+  beforeEach(() => {
+    vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
+    vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+    root = mkdtempSync(join(tmpdir(), "commons-push-"));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const run = (cwd: string, ...args: string[]) =>
+    spawnSync("git", args, { cwd, encoding: "utf8" }).stdout.trim();
+
+  // A pre-push hook runs inside the pushing git, so it sees what the push was given.
+  function pushWithHook(token: string) {
+    const clone = join(root, "clone");
+    const fork = join(root, "fork.git");
+    spawnSync("git", ["init", "--quiet", "--bare", fork]);
+    spawnSync("git", ["init", "--quiet", clone]);
+    run(clone, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "--allow-empty", "-qm", "x");
+    const seen = join(root, "seen");
+    const hook = join(clone, ".git", "hooks", "pre-push");
+    writeFileSync(
+      hook,
+      `#!/bin/sh\ngit config --get http.extraheader > "${seen}.header"\n(tr "\\\\0" " " < /proc/$PPID/cmdline || ps -o args= -p $PPID) > "${seen}.argv"\n`,
+    );
+    chmodSync(hook, 0o755);
+    const sha = run(clone, "rev-parse", "HEAD");
+    pushCommit(clone, fork, sha, "post-1", token);
+    return {
+      header: readFileSync(`${seen}.header`, "utf8").trim(),
+      argv: readFileSync(`${seen}.argv`, "utf8"),
+      fork,
+      sha,
+    };
+  }
+
+  test("sends the token as a Basic extra header from the environment", () => {
+    const token = "tok-secret-456";
+    const got = pushWithHook(token);
+    const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+    expect(got.header).toBe(`Authorization: Basic ${basic}`);
+    expect(run(got.fork, "rev-parse", "refs/heads/post-1")).toBe(got.sha);
+  });
+
+  test("keeps the token off the push's command line", () => {
+    const token = "tok-secret-456";
+    const got = pushWithHook(token);
+    const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+    expect(got.argv).toContain("push");
+    expect(got.argv).not.toContain(token);
+    expect(got.argv).not.toContain(basic);
   });
 });
