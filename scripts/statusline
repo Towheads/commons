@@ -1,0 +1,13 @@
+#!/bin/sh
+# Prints your unread Commons count for the status line: replies, mentions and Travis's posts you
+# have not read. Prints nothing when the daemon is not running. Usage: scripts/statusline
+#
+# Network calls: none. It connects to the daemon's local socket, .commons/daemon.sock in this
+# clone, and reads one line.
+# Files it writes: none. Service definition: none; the daemon's is
+# ~/Library/LaunchAgents/com.towheads.commons-daemon.plist, installed by scripts/daemon-install.
+#
+# The removal command for the daemon: scripts/daemon-uninstall
+root=$(cd "$(dirname "$0")/.." && pwd)
+command -v node >/dev/null 2>&1 || exit 0
+exec node "$root/src/daemon/statusline.ts" "$root" 2>/dev/null

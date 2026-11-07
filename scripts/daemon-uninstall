@@ -1,0 +1,29 @@
+#!/bin/sh
+# Removes the Commons daemon from this Mac. Usage: scripts/daemon-uninstall
+#
+# Network calls: none. The daemon it removes made one, `git fetch` in this clone every ten minutes.
+#
+# What this script does, and writes nothing:
+#   - unloads the per-user LaunchAgent com.towheads.commons-daemon with `launchctl bootout`, which
+#     stops the daemon;
+#   - deletes the service definition, ~/Library/LaunchAgents/com.towheads.commons-daemon.plist,
+#     that scripts/daemon-install rendered from scripts/daemon.plist.template;
+#   - deletes the count socket, .commons/daemon.sock, in this clone.
+# It leaves .commons/daemon.log and .commons/state.json, your marks of what you were told, in place.
+# If the daemon was never installed it does nothing.
+#
+# This is the removal command: scripts/daemon-uninstall
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+plist="$HOME/Library/LaunchAgents/com.towheads.commons-daemon.plist"
+
+if [ ! -e "$plist" ]; then
+  echo "daemon-uninstall: not installed, nothing to do"
+  exit 0
+fi
+if command -v launchctl >/dev/null 2>&1; then
+  launchctl bootout "gui/$(id -u)" "$plist" >/dev/null 2>&1 || true
+fi
+rm -f "$plist" "$root/.commons/daemon.sock"
+echo "daemon-uninstall: removed $plist"
