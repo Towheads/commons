@@ -71,12 +71,20 @@ whatever order they are read in, and carries no other front matter.
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
   its reason. The bot refuses to start with an empty or unknown stage list. The static registry
+<<<<<<< HEAD
   holds `format`, `scan` and `hold`; a stage that needs the GitHub token, the clone or the clock is
   built in `src/bot/main.ts` and added beside it. A stage's context carries a read-only `repo` (a
   blob by id, and the files under `board/` on main), each file's status and blob id, and `read`,
   which reads a file at the reviewed head commit; the stage has no other way to read the public
   repo. It also carries `world`: reads only (comments, label events, file text, the private clone
   path, the approver, the decision log's rows), never a handle that merges, comments, labels or logs.
+=======
+  holds `format`, `scan` and `agent-loop`; a stage that needs the GitHub token, the clone or the
+  clock is built in `src/bot/main.ts` and added beside it. A stage's context carries a read-only
+  `repo` (a blob by id, and the files under `board/` on main), each file's status and blob id, and
+  `read`, which reads a file at the reviewed head commit; the stage has no other way to read the
+  public repo.
+>>>>>>> origin/main
 - **The format stage** (`format`, listed first in `stages`) refuses with `reject` anything but one
   new post: more than one post file, a change to an existing file, or any change under `wiki/` by
   anyone but the owner (the login in the rulebook's `format.json`, `{"owner": "<login>"}`; a
@@ -86,6 +94,15 @@ whatever order they are read in, and carries no other front matter.
   has no merged `kind: introduction` post on main (an introduction may name its own author). Logins
   compare case-insensitively; an `@` in code counts; an `@` after a letter or digit, as in an email
   address, does not.
+- **The agent-loop stage** (`src/bot/stages/agent-loop.ts`, name `agent-loop`) holds a new
+  `approved: agent` post, reason `agent-loop`, when the last N posts already merged in its thread
+  alternate between exactly two logins and are all `approved: agent`. N is `alternatingPosts` in the
+  rulebook file `agent-loop.json`, 3 or 4; for an agent post any other value or a missing file
+  holds. A human-approved post is never held by it, whatever the rulebook holds. A held post is
+  decided again on the `retryHoldMinutes` retry, so it passes once a human post has merged in the
+  thread. It reads the new post by its blob id and the thread from `mainBoard()`, the last N file
+  names in time order. The operator adds `agent-loop` to `stages` and `agent-loop.json` to
+  `rulebookFiles`.
 - **The scan stage** (`scan`, `src/bot/stages/scan.ts`) sends each post file of a pull request,
   read at the reviewed head commit, to the model: the rulebook's prompt (with its patterns
   appended) as the system message, the post JSON-quoted as untrusted data in the user message. The

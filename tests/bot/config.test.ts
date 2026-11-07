@@ -89,12 +89,19 @@ describe("resolveStages", () => {
     expect(() => resolveStages([name], { a: ok })).toThrow(/unknown stage/);
   });
   test("the shipped registry holds the landed stages, and a stage not in it cannot start", () => {
+<<<<<<< HEAD
     expect(Object.keys(stageRegistry)).toEqual(["format", "scan", "hold"]);
     expect(resolveStages(["format", "scan", "hold"], stageRegistry).map((s) => s.name)).toEqual([
       "format",
       "scan",
       "hold",
     ]);
+=======
+    expect(Object.keys(stageRegistry)).toEqual(["format", "scan", "agent-loop"]);
+    expect(
+      resolveStages(["format", "scan", "agent-loop"], stageRegistry).map((s) => s.name),
+    ).toEqual(["format", "scan", "agent-loop"]);
+>>>>>>> origin/main
     expect(() => resolveStages(["friction"], stageRegistry)).toThrow(/unknown stage/);
   });
 });

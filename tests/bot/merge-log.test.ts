@@ -59,6 +59,24 @@ describe("the merge row", () => {
   });
 });
 
+describe("the repo reader a stage gets", () => {
+  test("can read blobs and main's board, and cannot merge or comment", async () => {
+    const s = setup(undefined);
+    let keys: string[] = [];
+    s.deps.stages = [
+      {
+        name: "spy",
+        run: async (ctx) => {
+          keys = Object.keys(ctx.repo);
+          return { outcome: "pass", reason: "ok" };
+        },
+      },
+    ];
+    await handlePull(s.deps, pull);
+    expect(keys.sort()).toEqual(["blob", "mainBoard"]);
+  });
+});
+
 describe("the scope refusal's row", () => {
   const outside = { path: ".github/x.yml", status: "modified", sha: "b2" };
   test("is a reject when its row is written", async () => {
