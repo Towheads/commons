@@ -1,6 +1,6 @@
-import { describe, expect, test } from "vitest";
-import { API, pulls, run } from "../helpers/botrun.ts";
-import { commandRun, commentsSince, pullInfo } from "../helpers/commands.ts";
+import { describe, expect, test, vi } from "vitest";
+import { API, files, merge, merges, pulls, run } from "../helpers/botrun.ts";
+import { commandRun, commentsSince, inline, pullInfo } from "../helpers/commands.ts";
 
 const noPulls = pulls("comments-empty.json");
 
@@ -50,5 +50,46 @@ describe("the comment cursor", () => {
     );
     expect(r.isQuarantined("ada")).toBe(true);
     expect(r.rows.map((l) => l.stage)).toEqual(["lift", "comments"]);
+  });
+});
+
+describe("a handler that throws", () => {
+  const gone = inline("GET", "/pulls/5", 404, {});
+  test.each([
+    ["lift", "travis", "ada", "lift"],
+    ["retract", "travis", "ada", "retract"],
+    ["a reply", "ada", "ada", "appeal"],
+  ])(
+    "%s leaves one error row under its own stage, handled once, and the cursor moves",
+    async (_n, login, quarantined, stage) => {
+      const body = stage === "appeal" ? "please look again" : stage;
+      const r = await commandRun([commentsSince([{ id: 1, pr: 5, login, body }]), gone, noPulls], {
+        quarantined: [quarantined],
+      });
+      expect(r.rows.map((l) => [l.stage, l.outcome, l.head])).toEqual([
+        [stage, "hold", "comment:1"],
+        ["comments", "pass", "since:2026-11-07T10:01:00Z"],
+      ]);
+      expect(r.rows[0].reason).toMatch(/^error: .*404/);
+      expect(r.isQuarantined("ada")).toBe(true);
+    },
+  );
+  test("a comment listing that fails leaves the cursor where it was", async () => {
+    const r = await commandRun([noPulls]);
+    expect(r.rows).toEqual([]);
+  });
+});
+
+describe("a comment pass that fails", () => {
+  test("is reported, and the open pull requests are still decided", async () => {
+    const warn = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const r = await commandRun([pulls("pulls.json"), files(7, "files-board.json"), merge(7)]);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^bot: comments not handled: /));
+      expect(merges(r.calls)).toHaveLength(1);
+      expect(r.rows.map((l) => l.stage)).toEqual(["first", "second", "merge"]);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
