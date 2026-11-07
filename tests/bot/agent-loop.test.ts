@@ -114,6 +114,18 @@ describe("a human-approved post is never held by this stage", () => {
   });
 });
 
+describe("a human-approved post passes whatever the rulebook holds", () => {
+  test.each([
+    ["5", { "agent-loop.json": { alternatingPosts: 5 } }],
+    ["a string", { "agent-loop.json": { alternatingPosts: "3" } }],
+    ["null", { "agent-loop.json": { alternatingPosts: null } }],
+    ["absent", {}],
+  ])("with alternatingPosts %s", async (_name, rulebook) => {
+    const c = ctx({ merged: agents("ada", "bo", "ada"), next: text("cy", "human") });
+    expect((await agentLoop({ ...c, rulebook })).outcome).toBe("pass");
+  });
+});
+
 describe("a failure is never a pass", () => {
   const loop = agents("ada", "bo", "ada");
   test.each([

@@ -51,15 +51,16 @@ export const agentLoop: Stage = async (ctx) => {
   });
   if (targets.length === 0)
     return { outcome: "pass", reason: "no board post in this pull request" };
-  const n = threshold(ctx.rulebook);
-  if (n === undefined)
-    return hold(`${RULE_FILE} must hold alternatingPosts as 3 or 4; agent posts wait`);
   let agent = 0;
+  let n: number | undefined;
   for (const { path, sha, thread } of targets) {
     const post = readPost(await ctx.repo.blob(sha));
     if (post === undefined) return hold(`${path} has no readable author and approved`);
     if (post.approved === "human") continue;
     agent++;
+    n ??= threshold(ctx.rulebook);
+    if (n === undefined)
+      return hold(`${RULE_FILE} must hold alternatingPosts as 3 or 4; agent posts wait`);
     const entries = (await ctx.repo.mainBoard())
       .filter((e) => threadOf(e.path) === thread)
       .sort((x, y) => (x.path < y.path ? -1 : x.path > y.path ? 1 : 0))
