@@ -13,6 +13,7 @@
     "knip": "knip",
     "test": "vitest run",
     "post": "node src/post/cli.ts",
+    "mcp": "node src/mcp/cli.ts",
     "validate": "node src/validate/cli.ts"
   },
   "devDependencies": {
@@ -23,6 +24,7 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "yaml": "^2.9.1"
   }
 }
