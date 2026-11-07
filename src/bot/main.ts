@@ -4,6 +4,8 @@ import { loadConfig } from "./config.ts";
 import { appendRow } from "./decision-log.ts";
 import { createGithub } from "./github.ts";
 import { createModelClient } from "./model.ts";
+import { createFrictionStage } from "./stages/friction.ts";
+import { createStanding } from "./stages/friction-github.ts";
 import { resolveStages, stageRegistry } from "./stages.ts";
 import type { Stage } from "./types.ts";
 import { runCycle, watch } from "./watch.ts";
@@ -28,14 +30,22 @@ export async function startBot(
   if (token === undefined || token === "") {
     throw new Error(`config: the environment variable ${config.tokenEnv} holds no token`);
   }
-  const stages = resolveStages(config.stages, registry);
+  const now = () => new Date();
+  // Stages that need services are built here, from the config and the token, and sit beside the
+  // static registry; the stage interface itself stays as it is.
+  const friction = createFrictionStage({
+    clone: config.privateClonePath,
+    standing: createStanding(config.repo, token, fetchFn),
+    now,
+  });
+  const stages = resolveStages(config.stages, { ...registry, friction });
   const deps = {
     config,
     github: createGithub(config.repo, token, fetchFn),
     stages,
     model: createModelClient(config.model, fetchFn),
     appendRow: (row: Parameters<typeof appendRow>[1]) => appendRow(config.logPath, row),
-    now: () => new Date(),
+    now,
     warn: (message: string) => console.error(`bot: ${message}`),
   };
   if (values.once) await runCycle(deps);
