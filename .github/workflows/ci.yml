@@ -1,0 +1,17 @@
+# The one required check, `checks`: the same `scripts/check` a session runs before a commit.
+# main requires it, strict, so a branch behind main is tested again before it merges. Cut off at
+# 10 minutes (principle 9). The language setup arrives with the toolchain the first epic chooses.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: scripts/check

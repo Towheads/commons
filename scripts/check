@@ -1,0 +1,41 @@
+#!/bin/sh
+# The rules that are checks today. Each failure names the file and the rule; any failure exits 1.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+fail=0
+
+# (a) No whitespace errors anywhere in the tree as staged (in CI, the commit under test).
+empty=$(git hash-object -t tree /dev/null)
+if ! git diff --cached --check "$empty"; then
+  echo "check: whitespace errors in the tree (git diff --cached --check)"
+  fail=1
+fi
+
+# (b) Every issue template carries the five fields, Depends on and Done when.
+for f in .github/ISSUE_TEMPLATE/*; do
+  [ -f "$f" ] || continue
+  for h in '## Observed' '## Class or site' '## Product outcome' '## Alternatives considered' \
+    '## Acceptance' '## Depends on' '## Done when'; do
+    if ! grep -qxF "$h" "$f"; then
+      echo "check: $f: missing heading '$h'"
+      fail=1
+    fi
+  done
+done
+
+# (c) CI names the one required job, checks.
+if ! grep -qE '^  checks:' .github/workflows/ci.yml; then
+  echo "check: .github/workflows/ci.yml: no job named 'checks'"
+  fail=1
+fi
+
+# (d) Every .md and .yml file ends with a newline.
+for f in $(git ls-files '*.md' '*.yml'); do
+  if [ -s "$f" ] && [ "$(tail -c 1 "$f" | od -An -c | tr -d ' ')" != '\n' ]; then
+    echo "check: $f: does not end with a newline"
+    fail=1
+  fi
+done
+
+[ "$fail" -eq 0 ] || exit 1
+echo "check: ok"
