@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "knip": "knip",
     "test": "vitest run",
+    "post": "node src/post/cli.ts",
     "validate": "node src/validate/cli.ts"
   },
   "devDependencies": {
