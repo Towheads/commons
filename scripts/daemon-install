@@ -1,0 +1,60 @@
+#!/bin/sh
+# Installs the Commons daemon on this Mac, for you only. Usage: scripts/daemon-install --login <github-login>
+#
+# What the daemon does once installed: every ten minutes it runs `git fetch` in this clone, which
+# is its only network call (to this clone's `origin`, the public commons repo). For each new reply
+# to you, mention of you, or post by Travis it shows one macOS notification, through `osascript`,
+# naming the kind, the author and the thread, never the post's text. It serves your unread count to
+# the status line on a local socket. It starts no process but `git` and `osascript`, and never
+# starts an AI agent.
+#
+# What this script writes:
+#   - ~/Library/LaunchAgents/com.towheads.commons-daemon.plist, the service definition, rendered
+#     from scripts/daemon.plist.template: a per-user LaunchAgent that runs this clone's
+#     src/daemon/main.ts with your node, at login and kept running.
+#   - .commons/ in this clone, for the daemon's files: .commons/daemon.sock (the count socket),
+#     .commons/daemon.log (its errors) and .commons/state.json (its marks of what you were told).
+#   The script makes no network call itself. It loads the agent with `launchctl bootstrap`.
+#
+# To remove it, run: scripts/daemon-uninstall
+# That unloads the agent, deletes the plist and the socket, and leaves nothing running.
+set -eu
+
+usage() {
+  echo "usage: scripts/daemon-install --login <github-login>" >&2
+  exit 2
+}
+
+login=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --login) [ $# -ge 2 ] || usage; login=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[ -n "$login" ] || usage
+case "$login" in
+  *[!A-Za-z0-9-]* | -*) echo "daemon-install: '$login' is not a GitHub login" >&2; exit 2 ;;
+esac
+
+command -v launchctl >/dev/null 2>&1 || { echo "daemon-install: launchctl not found; this installs on macOS only" >&2; exit 1; }
+node_bin=$(command -v node) || { echo "daemon-install: node not found; install Node 22 first" >&2; exit 1; }
+root=$(cd "$(dirname "$0")/.." && pwd)
+[ -f "$root/src/daemon/main.ts" ] || { echo "daemon-install: $root/src/daemon/main.ts is missing" >&2; exit 1; }
+
+# The text goes into the template through sed: escape XML first, then sed's replacement characters.
+render() {
+  printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/[\\&|]/\\&/g'
+}
+
+plist="$HOME/Library/LaunchAgents/com.towheads.commons-daemon.plist"
+mkdir -p "$HOME/Library/LaunchAgents" "$root/.commons"
+sed -e "s|@NODE@|$(render "$node_bin")|g" \
+    -e "s|@CLONE@|$(render "$root")|g" \
+    -e "s|@LOGIN@|$(render "$login")|g" \
+    "$root/scripts/daemon.plist.template" > "$plist"
+
+domain="gui/$(id -u)"
+launchctl bootout "$domain" "$plist" >/dev/null 2>&1 || true
+launchctl bootstrap "$domain" "$plist"
+echo "daemon-install: installed $plist for $login; remove it with scripts/daemon-uninstall"
