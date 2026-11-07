@@ -10,6 +10,7 @@ import {
   type StageResult,
 } from "../../src/bot/types.ts";
 
+<<<<<<< HEAD
 const pull = {
   number: 7,
   head: "abc",
@@ -19,6 +20,10 @@ const pull = {
   rulebook: {},
   repo: { listDir: async () => [], readFile: async () => "" },
 };
+=======
+const repo = { blob: async () => "", mainBoard: async () => [] };
+const pull = { number: 7, head: "abc", title: "t", author: "ada", files: [], rulebook: {}, repo };
+>>>>>>> origin/main
 const model: ModelClient = { name: "qwen", chat: async () => "ok" };
 
 function setup(appendRow?: (row: DecisionRow) => Promise<void>) {
@@ -86,6 +91,7 @@ describe("the stages run in order and stop at the first that does not pass", () 
       keys = Object.keys(ctx).sort();
       repoKeys = Object.keys(ctx.repo).sort();
       modelKeys = Object.keys(ctx.model).sort();
+      repoKeys = Object.keys(ctx.repo).sort();
       return { outcome: "pass", reason: "seen" };
     };
     const { deps } = setup();
@@ -100,8 +106,12 @@ describe("the stages run in order and stop at the first that does not pass", () 
       "rulebook",
       "title",
     ]);
+<<<<<<< HEAD
     expect(repoKeys).toEqual(["listDir", "readFile"]);
+=======
+>>>>>>> origin/main
     expect(modelKeys).toEqual(["chat", "name"]);
+    expect(repoKeys).toEqual(["blob", "mainBoard"]);
   });
   test("all pass is a pass with one row per stage", async () => {
     const { rows, deps } = setup();

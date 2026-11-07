@@ -86,16 +86,37 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     return all;
   }
 
+  const blobs = new Map<string, string>();
+
   return {
+    async blob(sha) {
+      const known = blobs.get(sha);
+      if (known !== undefined) return known;
+      const got = rec(await request("GET", `/git/blobs/${encodeURIComponent(sha)}`));
+      if (text(got, "encoding") !== "base64") throw new Error("GitHub reply: blob is not base64");
+      const content = Buffer.from(text(got, "content"), "base64").toString("utf8");
+      blobs.set(sha, content);
+      return content;
+    },
+    async mainBoard() {
+      const got = rec(await request("GET", "/git/trees/main?recursive=1"));
+      if (got["truncated"] !== false) throw new Error("GitHub reply: main's tree is truncated");
+      if (!Array.isArray(got["tree"])) throw new Error("GitHub reply: tree is not a list");
+      return got["tree"]
+        .map(rec)
+        .filter((e) => e["type"] === "blob" && text(e, "path").startsWith("board/"))
+        .map((e) => ({ path: text(e, "path"), sha: text(e, "sha") }));
+    },
     async listOpenPulls() {
       return (await paged("/pulls?state=open")).map(pullSummary);
     },
     async listFiles(pr) {
-      return (await paged(`/pulls/${pr}/files`)).map((f) =>
-        typeof f["previous_filename"] === "string"
-          ? { path: text(f, "filename"), previous: f["previous_filename"] }
-          : { path: text(f, "filename") },
-      );
+      return (await paged(`/pulls/${pr}/files`)).map((f) => {
+        const file = { path: text(f, "filename"), status: text(f, "status"), sha: text(f, "sha") };
+        return typeof f["previous_filename"] === "string"
+          ? { ...file, previous: f["previous_filename"] }
+          : file;
+      });
     },
     async hasComment(pr, marker) {
       const comments = await paged(`/issues/${pr}/comments`);

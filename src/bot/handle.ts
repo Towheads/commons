@@ -72,10 +72,14 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
         ...pull,
         files,
         rulebook: deps.rulebook,
+<<<<<<< HEAD
         repo: {
           listDir: (p) => deps.github.listDir(p),
           readFile: (p, ref) => deps.github.readFile(p, ref),
         },
+=======
+        repo: { blob: (sha) => deps.github.blob(sha), mainBoard: () => deps.github.mainBoard() },
+>>>>>>> origin/main
       },
       deps,
     );
