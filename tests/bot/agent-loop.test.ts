@@ -38,6 +38,9 @@ function ctx(opts: {
     files: paths.map((path) => ({ path, status: "added", sha: `sha:${path}` })),
     rulebook: opts.n === undefined ? {} : { "agent-loop.json": { alternatingPosts: opts.n } },
     model: { name: "m", chat: async () => "" },
+    read: async (path) => {
+      throw new Error(`the stage does not read ${path} from the clone`);
+    },
     repo: {
       mainBoard: async () => {
         if (opts.fail) throw new Error("GitHub is unreachable");
