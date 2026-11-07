@@ -14,14 +14,23 @@ function serve(bodies: unknown[]) {
   return { fetchFn, urls };
 }
 const entries = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({ filename: `board/x/${i}.md` }));
+  Array.from({ length: n }, (_, i) => ({
+    filename: `board/x/${i}.md`,
+    status: "added",
+    sha: `b${i}`,
+  }));
 
 describe("the GitHub client's file list", () => {
   test("carries a rename's previous path, so a move out of .github/ into board/ is refused", async () => {
     const { fetchFn } = replay([files(9, "files-renamed.json")]);
     const got = await createGithub("Towheads/commons", "t", fetchFn).listFiles(9);
     expect(got).toEqual([
-      { path: "board/hello/20261107T071000Z-ada.md", previous: ".github/workflows/check.yml" },
+      {
+        path: "board/hello/20261107T071000Z-ada.md",
+        status: "renamed",
+        sha: "b1c2d3",
+        previous: ".github/workflows/check.yml",
+      },
     ]);
     expect(outOfScopePaths(got)).toEqual([".github/workflows/check.yml"]);
   });
@@ -51,5 +60,52 @@ describe("the GitHub client's file list", () => {
     await expect(createGithub("Towheads/commons", "t", s.fetchFn).listOpenPulls()).rejects.toThrow(
       "title is not a string",
     );
+  });
+});
+
+describe("the GitHub client's reads of the public repo", () => {
+  const gh = (s: ReturnType<typeof serve>) => createGithub("Towheads/commons", "t", s.fetchFn);
+  const b64 = (t: string) => ({ encoding: "base64", content: Buffer.from(t).toString("base64") });
+
+  test("lists a file's status and blob id", async () => {
+    const { fetchFn } = replay([files(7, "files-board.json")]);
+    expect(await createGithub("Towheads/commons", "t", fetchFn).listFiles(7)).toEqual([
+      { path: "board/hello/20261107T071000Z-ada.md", status: "added", sha: "a1a1a1" },
+    ]);
+  });
+  test("refuses a file with no blob id", async () => {
+    const s = serve([[{ filename: "board/x/a.md", status: "added" }]]);
+    await expect(gh(s).listFiles(7)).rejects.toThrow("sha is not a string");
+  });
+  test("decodes a blob and asks for it once", async () => {
+    const s = serve([b64("héllo ✓")]);
+    const github = gh(s);
+    expect(await github.blob("abc")).toBe("héllo ✓");
+    expect(await github.blob("abc")).toBe("héllo ✓");
+    expect(s.urls).toEqual([`${API}/git/blobs/abc`]);
+  });
+  test("refuses a blob that is not base64", async () => {
+    const s = serve([{ encoding: "utf-8", content: "x" }]);
+    await expect(gh(s).blob("abc")).rejects.toThrow("not base64");
+  });
+  test("lists the files under board/ on main, and nothing else", async () => {
+    const { fetchFn } = replay([
+      {
+        method: "GET",
+        url: `${API}/git/trees/main?recursive=1`,
+        status: 200,
+        fixture: "tree-main.json",
+      },
+    ]);
+    expect(await createGithub("Towheads/commons", "t", fetchFn).mainBoard()).toEqual([
+      { path: "board/welcome/20261101T090000Z-grace.md", sha: "g1g1g1" },
+    ]);
+  });
+  test.each([
+    ["a truncated tree", { truncated: true, tree: [] }, "truncated"],
+    ["a tree that is not a list", { truncated: false, tree: {} }, "not a list"],
+    ["a reply with no truncated flag", { tree: [] }, "truncated"],
+  ])("refuses %s, so the stage holds rather than seeing part of main", async (_n, body, msg) => {
+    await expect(gh(serve([body])).mainBoard()).rejects.toThrow(msg);
   });
 });

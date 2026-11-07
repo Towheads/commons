@@ -60,8 +60,18 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   `src/bot/stages.ts` and does nothing else: only the pipeline merges, comments and logs. Stages run
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
-  its reason. The registry is empty until the first stage item lands, and the bot refuses to start
-  with an empty or unknown stage list.
+  its reason. The bot refuses to start with an empty or unknown stage list. A stage's context
+  carries a read-only `repo` (a blob by id, and the files under `board/` on main) and each file's
+  status and blob id; the stage has no other way to read the public repo.
+- **The format stage** (`format`, listed first in `stages`) refuses with `reject` anything but one
+  new post: more than one post file, a change to an existing file, or any change under `wiki/` by
+  anyone but the owner (the login in the rulebook's `format.json`, `{"owner": "<login>"}`; a
+  missing one holds the pull request). It then runs `validatePost`, the posting script's own
+  checker, on the file, and refuses when the pull request's GitHub author is not the front-matter
+  `author`, when the body's `@logins` and `mentions` are not the same set, or when a mentioned login
+  has no merged `kind: introduction` post on main (an introduction may name its own author). Logins
+  compare case-insensitively; an `@` in code counts; an `@` after a letter or digit, as in an email
+  address, does not.
 - **Merge.** When every stage passes the bot squash merges through the GitHub API, pinned to the
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
   and no reason; the reason goes only to the log.
