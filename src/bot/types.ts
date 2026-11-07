@@ -35,12 +35,33 @@ export interface PullSummary {
   author: string;
 }
 
+<<<<<<< HEAD
 /** Read-only access to the public repo's contents, for a stage that needs the thread around a post. */
 export interface RepoReader {
   /** The file names in a folder on the default branch; an empty list when the folder is not there. */
   listDir(path: string): Promise<string[]>;
   /** The text of a file, at `ref` (a commit SHA) or on the default branch when `ref` is left out. */
   readFile(path: string, ref?: string): Promise<string>;
+=======
+/** A pull request as the command handlers need it. */
+export interface PullInfo {
+  number: number;
+  author: string;
+  merged: boolean;
+  /** The branch it was merged into. */
+  base: string;
+}
+
+/** A comment on an issue or pull request. */
+export interface IssueComment {
+  id: number;
+  /** The issue or pull request number it is on. */
+  pr: number;
+  author: string;
+  body: string;
+  /** UTC ISO 8601, the time GitHub last updated it. */
+  updated: string;
+>>>>>>> origin/main
 }
 
 export interface PullContext extends PullSummary {
@@ -82,6 +103,8 @@ export interface ModelConfig {
 
 export interface Config {
   repo: string;
+  /** The GitHub login whose `retract` and `lift` comments count. */
+  owner: string;
   tokenEnv: string;
   pollSeconds: number;
   retryHoldMinutes: number;

@@ -55,9 +55,12 @@ export function parseConfig(text: string): Config {
   const o = obj(json, "the file");
   const repo = str(o, "repo", "");
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error("config: repo must be owner/name");
+  const owner = str(o, "owner", "");
+  if (!/^[A-Za-z0-9-]+$/.test(owner)) throw new Error("config: owner must be a GitHub login");
   const m = obj(o["model"], "model");
   return {
     repo,
+    owner,
     tokenEnv: str(o, "tokenEnv", ""),
     pollSeconds: positive(o, "pollSeconds", ""),
     retryHoldMinutes: positive(o, "retryHoldMinutes", ""),

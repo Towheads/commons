@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { type HandleDeps, handlePull } from "../../src/bot/handle.ts";
 import type { DecisionRow } from "../../src/bot/types.ts";
+import { stubGithub } from "../helpers/github.ts";
 
 const pull = { number: 7, head: "a1b2c3d", title: "t", author: "ada" };
 
@@ -8,7 +9,7 @@ const pull = { number: 7, head: "a1b2c3d", title: "t", author: "ada" };
 function setup(failOn: string | undefined) {
   const events: string[] = [];
   const deps: HandleDeps = {
-    github: {
+    github: stubGithub({
       listOpenPulls: async () => [],
       listFiles: async () => [{ path: "board/x/a.md" }],
       listDir: async () => [],
@@ -20,10 +21,11 @@ function setup(failOn: string | undefined) {
       squashMerge: async (_pr, head) => {
         events.push(`merge ${head}`);
       },
-    },
+    }),
     stages: [{ name: "first", run: async () => ({ outcome: "pass", reason: "ok" }) }],
     model: { name: "m", chat: async () => "" },
     rulebook: {},
+    clonePath: "/nonexistent-clone",
     appendRow: async (row: DecisionRow) => {
       if (row.stage === failOn) throw new Error("disk full");
       events.push(`row ${row.stage} ${row.outcome}`);
