@@ -8,6 +8,8 @@ export interface Github extends BoardGithub, RepoReader {
   hasComment(pr: number, marker: string): Promise<boolean>;
   comment(pr: number, body: string): Promise<void>;
   squashMerge(pr: number, head: string): Promise<void>;
+  /** The text of a file at a commit, through the contents API. */
+  fileText(path: string, ref: string): Promise<string>;
   /** Comments on issues and pull requests updated at or after `since` (UTC ISO 8601). */
   listCommentsSince(since: string): Promise<IssueComment[]>;
   getPull(pr: number): Promise<PullInfo>;
@@ -107,6 +109,12 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     },
     async squashMerge(pr, head) {
       await request("PUT", `/pulls/${pr}/merge`, { merge_method: "squash", sha: head });
+    },
+    async fileText(path, ref) {
+      const enc = path.split("/").map(encodeURIComponent).join("/");
+      const got = rec(await request("GET", `/contents/${enc}?ref=${encodeURIComponent(ref)}`));
+      if (got["encoding"] !== "base64") throw new Error(`GitHub reply for ${path}: not a file`);
+      return Buffer.from(text(got, "content"), "base64").toString("utf8");
     },
     async listCommentsSince(since) {
       return (await paged(`/issues/comments?since=${since}`)).map((c) => ({

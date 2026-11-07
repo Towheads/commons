@@ -78,6 +78,8 @@ export interface PullContext extends PullSummary {
   repo: RepoReader;
   rulebook: Rulebook;
   model: ModelClient;
+  /** Reads a file as it is at the reviewed head commit. */
+  read: (path: string) => Promise<string>;
 }
 
 /** The one interface every moderation stage plugs into; the pipeline alone merges, comments and logs. */
