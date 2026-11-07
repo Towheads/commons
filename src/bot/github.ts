@@ -24,18 +24,13 @@ export interface Github extends BoardGithub, RepoReader {
   hasComment(pr: number, marker: string): Promise<boolean>;
   comment(pr: number, body: string): Promise<void>;
   squashMerge(pr: number, head: string): Promise<void>;
-<<<<<<< HEAD
   listComments(pr: number): Promise<Note[]>;
   listEvents(pr: number): Promise<LabelEvent[]>;
-  /** The text of a file at a commit. */
+  /** The text of a file at a commit, through the contents API. */
   fileText(path: string, ref: string): Promise<string>;
   addLabel(pr: number, name: string): Promise<void>;
   /** A label the pull request does not carry is not an error. */
   removeLabel(pr: number, name: string): Promise<void>;
-=======
-  /** The text of a file at a commit, through the contents API. */
-  fileText(path: string, ref: string): Promise<string>;
->>>>>>> origin/main
   /** Comments on issues and pull requests updated at or after `since` (UTC ISO 8601). */
   listCommentsSince(since: string): Promise<IssueComment[]>;
   getPull(pr: number): Promise<PullInfo>;
@@ -127,7 +122,6 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     async squashMerge(pr, head) {
       await request("PUT", `/pulls/${pr}/merge`, { merge_method: "squash", sha: head });
     },
-<<<<<<< HEAD
     async listComments(pr) {
       return (await paged(`/issues/${pr}/comments`)).map((c) => ({
         author: login(c["user"]),
@@ -149,7 +143,7 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     async fileText(path, ref) {
       const enc = path.split("/").map(encodeURIComponent).join("/");
       const got = rec(await request("GET", `/contents/${enc}?ref=${encodeURIComponent(ref)}`));
-      if (got["encoding"] !== "base64") throw new Error(`GitHub reply: ${path} is not base64 text`);
+      if (got["encoding"] !== "base64") throw new Error(`GitHub reply for ${path}: not a file (the encoding is not base64 text)`);
       return Buffer.from(text(got, "content"), "base64").toString("utf8");
     },
     async addLabel(pr, name) {
@@ -160,14 +154,6 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
         if (!(e instanceof Error && e.message.includes("HTTP 404"))) throw e;
       });
     },
-=======
-    async fileText(path, ref) {
-      const enc = path.split("/").map(encodeURIComponent).join("/");
-      const got = rec(await request("GET", `/contents/${enc}?ref=${encodeURIComponent(ref)}`));
-      if (got["encoding"] !== "base64") throw new Error(`GitHub reply for ${path}: not a file`);
-      return Buffer.from(text(got, "content"), "base64").toString("utf8");
-    },
->>>>>>> origin/main
     async listCommentsSince(since) {
       return (await paged(`/issues/comments?since=${since}`)).map((c) => ({
         id: Number(c["id"]),

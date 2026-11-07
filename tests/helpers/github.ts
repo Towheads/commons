@@ -32,7 +32,6 @@ export function stubGithub(overrides: Partial<Github>): Github {
     "closePull",
     "listComments",
     "listEvents",
-    "fileText",
     "addLabel",
     "removeLabel",
     "blob",

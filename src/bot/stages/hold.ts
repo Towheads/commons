@@ -7,17 +7,17 @@ export const isApproveWord = (body: string): boolean => body.trim().toLowerCase(
 
 /** Whether the approver said the word, by comment or label, after `since`. Nobody else counts. */
 async function approvedSince(ctx: PullContext, since: number): Promise<boolean> {
-  const approver = ctx.read.approver?.toLowerCase();
+  const approver = ctx.world.approver?.toLowerCase();
   if (approver === undefined) throw new Error("config: no approver");
   const after = (at: string) => Date.parse(at) > since;
-  const comments = await ctx.read.github.listComments(ctx.number);
+  const comments = await ctx.world.github.listComments(ctx.number);
   if (
     comments.some(
       (c) => c.author.toLowerCase() === approver && isApproveWord(c.body) && after(c.at),
     )
   )
     return true;
-  const events = await ctx.read.github.listEvents(ctx.number);
+  const events = await ctx.world.github.listEvents(ctx.number);
   return events.some(
     (e) =>
       e.event === "labeled" &&
@@ -33,7 +33,7 @@ async function approvedSince(ctx: PullContext, since: number): Promise<boolean> 
  * for good. The cycle then shows it in the daily queue.
  */
 export const hold: Stage = async (ctx) => {
-  const world = ctx.read;
+  const world = ctx.world;
   if ((await readApproved(world.privateClonePath)).has(ctx.author.toLowerCase()))
     return { outcome: "pass", reason: "author has an approved post" };
   const since = heldSince(await world.rows(), ctx.number, ctx.head);

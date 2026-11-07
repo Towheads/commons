@@ -108,7 +108,7 @@ describe("the approver's word", () => {
   test("with no approver configured throws, so the post is held by the pipeline", async () => {
     const w = holdWorld(held);
     const ctx = w.ctx(7);
-    await expect(hold({ ...ctx, read: { ...ctx.read, approver: undefined } })).rejects.toThrow(
+    await expect(hold({ ...ctx, world: { ...ctx.world, approver: undefined } })).rejects.toThrow(
       /approver/,
     );
   });

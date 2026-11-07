@@ -120,7 +120,8 @@ export function holdWorld(o: WorldOptions) {
     rulebook: {},
     repo: { blob: async () => "", mainBoard: async () => [] },
     model,
-    read: { ...world, approver: o.approver ?? "travis" },
+    read: async () => "",
+    world: { ...world, approver: o.approver ?? "travis" },
   });
   return { ctx, rows, calls, world, dirs };
 }

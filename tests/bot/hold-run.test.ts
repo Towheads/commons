@@ -107,7 +107,7 @@ describe("the handler runs the stage, the cycle runs the queue", () => {
   test("a stage's context reads comments, events and files and holds no write handle", async () => {
     let seen: string[] = [];
     const spy: Stage = async (ctx) => {
-      seen = [...Object.keys(ctx.read).sort(), ...Object.keys(ctx.read.github).sort()];
+      seen = [...Object.keys(ctx.world).sort(), ...Object.keys(ctx.world.github).sort()];
       return { outcome: "hold", reason: "first-post" };
     };
     const s = setup(async () => [] as never, spy);

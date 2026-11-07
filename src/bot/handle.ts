@@ -74,9 +74,8 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
     decision = await logged(deps, row, skip);
     if (decision.outcome === "pass") decision = await merge(deps, pull, row);
   } else {
-<<<<<<< HEAD
     const gh = deps.github;
-    const read: StageRead = {
+    const world: StageRead = {
       github: {
         listComments: (n) => gh.listComments(n),
         listEvents: (n) => gh.listEvents(n),
@@ -84,21 +83,16 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
       },
       ...deps.env,
     };
-=======
-    const read = (path: string) => deps.github.fileText(path, pull.head);
->>>>>>> origin/main
+    const read = (path: string) => gh.fileText(path, pull.head);
     decision = await runPipeline(
       deps.stages,
       {
         ...pull,
         files,
         rulebook: deps.rulebook,
-<<<<<<< HEAD
         repo: { blob: (sha) => gh.blob(sha), mainBoard: () => gh.mainBoard() },
-=======
-        repo: { blob: (sha) => deps.github.blob(sha), mainBoard: () => deps.github.mainBoard() },
->>>>>>> origin/main
         read,
+        world,
       },
       deps,
     );

@@ -88,7 +88,7 @@ export async function runFormat(s: Scenario): Promise<StageResult & { reads: str
     repo,
     read: async () => "",
     model: { name: "m", chat: async () => "" },
-    read: {} as unknown as StageRead,
+    world: {} as unknown as StageRead,
   });
   return { ...got, reads };
 }

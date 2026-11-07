@@ -70,20 +70,13 @@ whatever order they are read in, and carries no other front matter.
   `src/bot/stages.ts` and does nothing else: only the pipeline merges, comments and logs. Stages run
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
-<<<<<<< HEAD
-  its reason. The static registry holds `format` and `hold`; a stage that needs the GitHub token,
-  the clone or the clock is built in `src/bot/main.ts` and added beside it. The bot refuses to start
-  with an empty or unknown stage list. A stage's context carries a read-only `repo` (a blob by id,
-  and the files under `board/` on main) and each file's status and blob id; a stage also gets
-  `ctx.read`: reads only (comments, label events, file text, the private clone path, the approver,
-  the decision log's rows), never a handle that merges, comments, labels or logs.
-=======
   its reason. The bot refuses to start with an empty or unknown stage list. The static registry
-  holds `format` and `scan`; a stage that needs the GitHub token, the clone or the clock is built in
-  `src/bot/main.ts` and added beside it. A stage's context carries a read-only `repo` (a blob by id,
-  and the files under `board/` on main), each file's status and blob id, and `read`, which reads a
-  file at the reviewed head commit; the stage has no other way to read the public repo.
->>>>>>> origin/main
+  holds `format`, `scan` and `hold`; a stage that needs the GitHub token, the clone or the clock is
+  built in `src/bot/main.ts` and added beside it. A stage's context carries a read-only `repo` (a
+  blob by id, and the files under `board/` on main), each file's status and blob id, and `read`,
+  which reads a file at the reviewed head commit; the stage has no other way to read the public
+  repo. It also carries `world`: reads only (comments, label events, file text, the private clone
+  path, the approver, the decision log's rows), never a handle that merges, comments, labels or logs.
 - **The format stage** (`format`, listed first in `stages`) refuses with `reject` anything but one
   new post: more than one post file, a change to an existing file, or any change under `wiki/` by
   anyone but the owner (the login in the rulebook's `format.json`, `{"owner": "<login>"}`; a
