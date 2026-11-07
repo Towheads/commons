@@ -1,0 +1,75 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { startBot } from "../../src/bot/main.ts";
+import type { Stage } from "../../src/bot/types.ts";
+import { botDirs, sampleConfig } from "./bot.ts";
+import { type Call, type Exchange, replay } from "./replay.ts";
+
+export const API = "https://api.github.com/repos/Towheads/commons";
+const gh = (method: string, path: string, status: number, fixture: string): Exchange => ({
+  method,
+  url: `${API}${path}`,
+  status,
+  fixture,
+});
+export const pulls = (name: string) =>
+  gh("GET", "/pulls?state=open&per_page=100&page=1", 200, name);
+export const files = (n: number, name: string) =>
+  gh("GET", `/pulls/${n}/files?per_page=100&page=1`, 200, name);
+export const comments = (n: number, name: string) =>
+  gh("GET", `/issues/${n}/comments?per_page=100&page=1`, 200, name);
+export const postComment = (n: number) =>
+  gh("POST", `/issues/${n}/comments`, 201, "comment-created.json");
+export const merge = (n: number, status = 200, name = "merge-ok.json") =>
+  gh("PUT", `/pulls/${n}/merge`, status, name);
+export const chat: Exchange = {
+  method: "POST",
+  url: "http://studio.tailnet:1234/v1/chat/completions",
+  status: 200,
+  fixture: "chat-ok.json",
+};
+
+export const pass: Stage = async () => ({ outcome: "pass", reason: "ok" });
+export const asksModel: Stage = async (ctx) => {
+  await ctx.model.chat([{ role: "user", content: ctx.title }]);
+  return {
+    outcome: "pass",
+    reason: `rulebook says ${JSON.stringify(ctx.rulebook["limits.json"])}`,
+  };
+};
+export const holds: Stage = async () => ({ outcome: "hold", reason: "secret rule 12 failed" });
+export const registry = (second: Stage) => ({ first: pass, second });
+
+export async function run(
+  exchanges: Exchange[],
+  second: Stage,
+  dirs = botDirs(),
+  mutate = (c: object) => c,
+) {
+  const cfgPath = join(dirs.root, "bot.json");
+  writeFileSync(cfgPath, JSON.stringify(mutate(sampleConfig(dirs.clone, dirs.logPath))));
+  const { fetchFn, calls } = replay(exchanges);
+  const env = { COMMONS_BOT_TOKEN: "test-token" };
+  const result = await startBot(
+    ["--config", cfgPath, "--once"],
+    env,
+    registry(second),
+    fetchFn,
+  ).then(
+    () => undefined,
+    (e: Error) => e,
+  );
+  const log = (() => {
+    try {
+      return readFileSync(dirs.logPath, "utf8")
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l));
+    } catch {
+      return [];
+    }
+  })();
+  return { calls, log, result, dirs };
+}
+export const merges = (calls: Call[]) => calls.filter((c) => c.url.includes("/merge"));

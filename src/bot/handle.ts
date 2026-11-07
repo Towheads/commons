@@ -1,0 +1,96 @@
+import type { Github } from "./github.ts";
+import { errorText, runPipeline } from "./pipeline.ts";
+import { outOfScopePaths } from "./scope.ts";
+import type {
+  Decision,
+  DecisionRow,
+  ModelClient,
+  NamedStage,
+  PullSummary,
+  Rulebook,
+} from "./types.ts";
+
+export interface HandleDeps {
+  github: Github;
+  stages: readonly NamedStage[];
+  model: ModelClient;
+  rulebook: Rulebook;
+  appendRow: (row: DecisionRow) => Promise<void>;
+  now: () => Date;
+  warn: (message: string) => void;
+}
+
+/** Marks the bot's one comment, so a held pull request is not commented twice. */
+const HELD_MARKER = "<!-- commons-bot:held -->";
+const HELD_COMMENT = `${HELD_MARKER}\nThis pull request is held for review. It has not been merged.`;
+
+/**
+ * Decides one pull request: refuse a path outside board/ and wiki/, else run the stages, and
+ * squash merge only when all pass. The reason of a non-pass goes to the private log, never the
+ * comment. The merge row is written before the merge, so a merge is never unlogged.
+ */
+export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<Decision> {
+  const files = await deps.github.listFiles(pull.number);
+  const row = (stage: string, d: Omit<Decision, "stage">): DecisionRow => ({
+    pr: pull.number,
+    stage,
+    model: null,
+    outcome: d.outcome,
+    reason: d.reason,
+    at: deps.now().toISOString(),
+    head: pull.head,
+  });
+  const outside = outOfScopePaths(files);
+  let decision: Decision;
+  if (outside.length > 0) {
+    decision = {
+      stage: "scope",
+      outcome: "reject",
+      reason: `paths outside board/ and wiki/: ${outside.join(", ")}`,
+    };
+    await deps
+      .appendRow(row("scope", decision))
+      .catch((e) => deps.warn(`log write failed: ${errorText(e)}`));
+  } else {
+    decision = await runPipeline(deps.stages, { ...pull, files, rulebook: deps.rulebook }, deps);
+    if (decision.outcome === "pass") decision = await merge(deps, pull, row);
+  }
+  if (decision.outcome !== "pass") await commentOnce(deps, pull.number);
+  return decision;
+}
+
+async function merge(
+  deps: HandleDeps,
+  pull: PullSummary,
+  row: (stage: string, d: Omit<Decision, "stage">) => DecisionRow,
+): Promise<Decision> {
+  const pass = { outcome: "pass", reason: `squash merging at ${pull.head}` } as const;
+  try {
+    await deps.appendRow(row("merge", pass));
+  } catch (e) {
+    return {
+      stage: "merge",
+      outcome: "hold",
+      reason: `decision log write failed: ${errorText(e)}`,
+    };
+  }
+  try {
+    await deps.github.squashMerge(pull.number, pull.head);
+    return { stage: "merge", ...pass };
+  } catch (e) {
+    const hold = { outcome: "hold", reason: `merge failed: ${errorText(e)}` } as const;
+    await deps
+      .appendRow(row("merge", hold))
+      .catch((x) => deps.warn(`log write failed: ${errorText(x)}`));
+    return { stage: "merge", ...hold };
+  }
+}
+
+async function commentOnce(deps: HandleDeps, pr: number): Promise<void> {
+  try {
+    if (!(await deps.github.hasComment(pr, HELD_MARKER)))
+      await deps.github.comment(pr, HELD_COMMENT);
+  } catch (e) {
+    deps.warn(`comment on #${pr} failed: ${errorText(e)}`);
+  }
+}

@@ -1,0 +1,77 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import { loadConfig, parseConfig } from "../../src/bot/config.ts";
+import { resolveStages, stageRegistry } from "../../src/bot/stages.ts";
+import type { Stage } from "../../src/bot/types.ts";
+import { sampleConfig } from "../helpers/bot.ts";
+
+const base = sampleConfig("/priv", "/log/decisions.jsonl");
+const without = (key: string) => {
+  const { [key]: _gone, ...rest } = base as unknown as Record<string, unknown>;
+  return rest;
+};
+
+describe("parseConfig", () => {
+  test("reads every key, the model from config", () => {
+    expect(parseConfig(JSON.stringify(base))).toEqual(base);
+  });
+  test.each([
+    "repo",
+    "tokenEnv",
+    "pollSeconds",
+    "retryHoldMinutes",
+    "stages",
+    "privateClonePath",
+    "rulebookFiles",
+    "logPath",
+    "model",
+  ])("refuses a config without %s", (key) => {
+    expect(() => parseConfig(JSON.stringify(without(key)))).toThrow(/config/);
+  });
+  test.each(["baseUrl", "name", "timeoutMs"])("refuses a model without %s", (key) => {
+    const { [key]: _gone, ...model } = base.model as unknown as Record<string, unknown>;
+    expect(() => parseConfig(JSON.stringify({ ...base, model }))).toThrow(`model.${key}`);
+  });
+  test.each([
+    ["not JSON", "{"],
+    ["not an object", "[]"],
+    ["a repo that is not owner/name", JSON.stringify({ ...base, repo: "commons" })],
+    ["a zero poll interval", JSON.stringify({ ...base, pollSeconds: 0 })],
+    [
+      "a rulebook file outside the rulebook folder",
+      JSON.stringify({ ...base, rulebookFiles: ["../x.json"] }),
+    ],
+    ["an absolute rulebook file", JSON.stringify({ ...base, rulebookFiles: ["/etc/passwd"] })],
+    ["a stage list of numbers", JSON.stringify({ ...base, stages: [1] })],
+  ])("refuses %s", (_name, text) => {
+    expect(() => parseConfig(text)).toThrow(/config/);
+  });
+  test("loadConfig names a file it cannot read", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "bot-cfg-")), "missing.json");
+    expect(() => loadConfig(path)).toThrow(path);
+  });
+  test("loadConfig reads a file", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "bot-cfg-")), "bot.json");
+    writeFileSync(path, JSON.stringify(base));
+    expect(loadConfig(path)).toEqual(base);
+  });
+});
+
+describe("resolveStages", () => {
+  const ok: Stage = async () => ({ outcome: "pass", reason: "" });
+  test("returns the stages in the configured order", () => {
+    expect(resolveStages(["b", "a"], { a: ok, b: ok }).map((s) => s.name)).toEqual(["b", "a"]);
+  });
+  test("refuses an empty list", () => {
+    expect(() => resolveStages([], { a: ok })).toThrow(/empty/);
+  });
+  test.each(["nope", "toString", "__proto__"])("refuses the unknown stage %s", (name) => {
+    expect(() => resolveStages([name], { a: ok })).toThrow(/unknown stage/);
+  });
+  test("the shipped registry is empty until a stage item lands, so the bot cannot start with it", () => {
+    expect(Object.keys(stageRegistry)).toEqual([]);
+    expect(() => resolveStages(["format"], stageRegistry)).toThrow(/unknown stage/);
+  });
+});
