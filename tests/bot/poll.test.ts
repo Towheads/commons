@@ -17,6 +17,7 @@ function setup(passes: number, pollSeconds = 60) {
         return [];
       },
     },
+    appendRow: async () => {},
     warn: (m: string) => state.warnings.push(m),
     now: () => new Date(),
   } as unknown as CycleDeps;

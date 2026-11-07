@@ -59,7 +59,7 @@ export async function run(
     () => undefined,
     (e: Error) => e,
   );
-  const log = (() => {
+  const rows = (() => {
     try {
       return readFileSync(dirs.logPath, "utf8")
         .trim()
@@ -70,6 +70,8 @@ export async function run(
       return [];
     }
   })();
-  return { calls, log, result, dirs };
+  /** The decision rows, without the comment cursor the bot writes on its first pass. */
+  const log = rows.filter((l) => l.stage !== "comments");
+  return { calls, log, rows, result, dirs };
 }
 export const merges = (calls: Call[]) => calls.filter((c) => c.url.includes("/merge"));
