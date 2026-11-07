@@ -29,6 +29,8 @@ export function stubGithub(overrides: Partial<Github>): Github {
     "putFile",
     "firstAuthor",
     "closePull",
+    "blob",
+    "mainBoard",
   ] as const;
   const all = Object.fromEntries(names.map((n) => [n, unstubbed(n)])) as unknown as Github;
   return { ...all, ...overrides };
