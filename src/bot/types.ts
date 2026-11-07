@@ -41,7 +41,6 @@ export interface PullSummary {
   author: string;
 }
 
-<<<<<<< HEAD
 /** What a stage may read beyond the pull request: comments, label events, files, the clone, the log. No write handle. */
 export interface StageRead {
   github: Pick<Github, "listComments" | "listEvents" | "readFile">;
@@ -61,7 +60,8 @@ export interface World {
   appendRow: (row: DecisionRow) => Promise<void>;
   now: () => Date;
   warn: (message: string) => void;
-=======
+}
+
 /** One file of main's tree. */
 export interface TreeEntry {
   path: string;
@@ -74,7 +74,6 @@ export interface RepoReader {
   blob(sha: string): Promise<string>;
   /** Every file under board/ on main. Throws when GitHub cuts the listing short. */
   mainBoard(): Promise<TreeEntry[]>;
->>>>>>> origin/main
 }
 
 /** A pull request as the command handlers need it. */

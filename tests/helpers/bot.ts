@@ -82,7 +82,7 @@ export function holdWorld(o: WorldOptions) {
   };
   const github: Github = stubGithub({
     listOpenPulls: async () => pulls,
-    listFiles: async (n) => [{ path: `board/t/${n}.md` }],
+    listFiles: async (n) => [{ path: `board/t/${n}.md`, status: "added", sha: `b${n}` }],
     hasComment: async (n, marker) =>
       calls.some((c) => c.startsWith(`comment ${n} `) && c.includes(marker)),
     comment: async (n, body) => {
@@ -118,6 +118,7 @@ export function holdWorld(o: WorldOptions) {
     ...(pulls.find((p) => p.number === n) as PullSummary),
     files: [],
     rulebook: {},
+    repo: { blob: async () => "", mainBoard: async () => [] },
     model,
     read: { ...world, approver: o.approver ?? "travis" },
   });

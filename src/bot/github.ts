@@ -1,6 +1,6 @@
+import { type Json, login, pullSummary, rec, text } from "./github-json.ts";
 import type { IssueComment, PullFile, PullInfo, PullSummary, RepoReader } from "./types.ts";
 
-<<<<<<< HEAD
 /** A comment on a pull request. */
 export interface Note {
   author: string;
@@ -17,10 +17,7 @@ export interface LabelEvent {
   at: string;
 }
 
-export interface Github {
-=======
 export interface Github extends RepoReader {
->>>>>>> origin/main
   listOpenPulls(): Promise<PullSummary[]>;
   listFiles(pr: number): Promise<PullFile[]>;
   hasComment(pr: number, marker: string): Promise<boolean>;
@@ -43,35 +40,6 @@ export interface Github extends RepoReader {
   deleteFile(path: string, branch: string, message: string): Promise<void>;
   openPull(args: { title: string; head: string; base: string; body: string }): Promise<PullSummary>;
   closePull(pr: number): Promise<void>;
-}
-
-type Json = Record<string, unknown>;
-
-function rec(v: unknown): Json {
-  if (typeof v !== "object" || v === null) throw new Error("GitHub reply: expected an object");
-  return v as Json;
-}
-
-function pullSummary(p: Json): PullSummary {
-  return {
-    number: Number(p["number"]),
-    head: text(rec(p["head"]), "sha"),
-    title: text(p, "title"),
-    author: text(rec(p["user"]), "login"),
-  };
-}
-
-function text(o: Json, key: string): string {
-  const v = o[key];
-  if (typeof v !== "string") throw new Error(`GitHub reply: ${key} is not a string`);
-  return v;
-}
-
-/** A login that may be null in GitHub's reply (a deleted account). */
-function login(v: unknown): string {
-  return typeof v === "object" && v !== null && typeof (v as Json)["login"] === "string"
-    ? ((v as Json)["login"] as string)
-    : "";
 }
 
 const PAGE = 100;

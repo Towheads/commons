@@ -11,13 +11,18 @@ import {
   type StageResult,
 } from "../../src/bot/types.ts";
 
-<<<<<<< HEAD
 const read = {} as unknown as StageRead;
-const pull = { number: 7, head: "abc", title: "t", author: "ada", files: [], rulebook: {}, read };
-=======
 const repo = { blob: async () => "", mainBoard: async () => [] };
-const pull = { number: 7, head: "abc", title: "t", author: "ada", files: [], rulebook: {}, repo };
->>>>>>> origin/main
+const pull = {
+  number: 7,
+  head: "abc",
+  title: "t",
+  author: "ada",
+  files: [],
+  rulebook: {},
+  repo,
+  read,
+};
 const model: ModelClient = { name: "qwen", chat: async () => "ok" };
 
 function setup(appendRow?: (row: DecisionRow) => Promise<void>) {
@@ -95,11 +100,8 @@ describe("the stages run in order and stop at the first that does not pass", () 
       "head",
       "model",
       "number",
-<<<<<<< HEAD
       "read",
-=======
       "repo",
->>>>>>> origin/main
       "rulebook",
       "title",
     ]);

@@ -63,7 +63,6 @@ describe("the GitHub client's file list", () => {
   });
 });
 
-<<<<<<< HEAD
 describe("the GitHub client's reads and writes for the hold stage", () => {
   const gh = (fetchFn: typeof fetch) => createGithub("Towheads/commons", "t", fetchFn);
   test("lists comments and label events with their authors and times; a deleted account has no login", async () => {
@@ -117,7 +116,9 @@ describe("the GitHub client's reads and writes for the hold stage", () => {
     await expect(g.removeLabel(7, "first-post-today")).rejects.toThrow(/HTTP 500/);
     expect(calls[0]).toEqual(["POST", `${API}/issues/7/labels`, '{"labels":["first-post-today"]}']);
     expect(calls[1]?.slice(0, 2)).toEqual(["DELETE", `${API}/issues/7/labels/first-post-today`]);
-=======
+  });
+});
+
 describe("the GitHub client's reads of the public repo", () => {
   const gh = (s: ReturnType<typeof serve>) => createGithub("Towheads/commons", "t", s.fetchFn);
   const b64 = (t: string) => ({ encoding: "base64", content: Buffer.from(t).toString("base64") });
@@ -162,6 +163,5 @@ describe("the GitHub client's reads of the public repo", () => {
     ["a reply with no truncated flag", { tree: [] }, "truncated"],
   ])("refuses %s, so the stage holds rather than seeing part of main", async (_n, body, msg) => {
     await expect(gh(serve([body])).mainBoard()).rejects.toThrow(msg);
->>>>>>> origin/main
   });
 });

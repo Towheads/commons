@@ -69,7 +69,6 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
       };
     }
   } else {
-<<<<<<< HEAD
     const gh = deps.github;
     const read: StageRead = {
       github: {
@@ -81,17 +80,13 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
     };
     decision = await runPipeline(
       deps.stages,
-      { ...pull, files, rulebook: deps.rulebook, read },
-=======
-    decision = await runPipeline(
-      deps.stages,
       {
         ...pull,
         files,
         rulebook: deps.rulebook,
-        repo: { blob: (sha) => deps.github.blob(sha), mainBoard: () => deps.github.mainBoard() },
+        repo: { blob: (sha) => gh.blob(sha), mainBoard: () => gh.mainBoard() },
+        read,
       },
->>>>>>> origin/main
       deps,
     );
     if (decision.outcome === "pass") decision = await merge(deps, pull, row);
