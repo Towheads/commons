@@ -6,11 +6,9 @@ import { errorText } from "./pipeline.ts";
 import { loadRulebook } from "./rulebook.ts";
 import type { Config } from "./types.ts";
 
-<<<<<<< HEAD
-export interface CycleDeps extends Omit<HandleDeps, "rulebook" | "botLogin">, DeriveDeps {
-=======
-export interface CycleDeps extends Omit<HandleDeps, "rulebook" | "clonePath"> {
->>>>>>> origin/main
+export interface CycleDeps
+  extends Omit<HandleDeps, "rulebook" | "botLogin" | "clonePath">,
+    DeriveDeps {
   config: Config;
 }
 
@@ -48,11 +46,7 @@ export async function runCycle(deps: CycleDeps): Promise<number> {
   for (const pull of await deps.github.listOpenPulls()) {
     if (!needsDecision(rows, pull.number, pull.head, deps.now(), retryMs)) continue;
     try {
-<<<<<<< HEAD
-      await handlePull({ ...deps, rulebook, botLogin }, pull);
-=======
-      await handlePull({ ...deps, rulebook, clonePath }, pull);
->>>>>>> origin/main
+      await handlePull({ ...deps, rulebook, clonePath, botLogin }, pull);
       handled++;
     } catch (e) {
       deps.warn(`#${pull.number} not decided: ${errorText(e)}`);

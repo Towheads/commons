@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import type { DeriveDeps } from "../../src/bot/derive.ts";
-import type { Github, TreeEntry } from "../../src/bot/github.ts";
+import type { Github } from "../../src/bot/github.ts";
+import type { TreeEntry } from "../../src/bot/github-board.ts";
 import type { DecisionRow } from "../../src/bot/types.ts";
+import { stubGithub } from "./github.ts";
 
 export function post(
   author: string,
@@ -51,7 +53,7 @@ export function fakeGithub(
     entries.push({ path: `board/${t}`, type: "tree", sha: sha(mine.map((e) => e.sha).join()) });
   }
   for (const w of opts.wiki ?? []) entries.push({ path: `wiki/${w}`, type: "tree", sha: sha(w) });
-  const github: Github = {
+  const github = stubGithub({
     login: async () => "commons-bot",
     mainHead: async () => "c0ffee",
     tree: async () => entries,
@@ -66,7 +68,7 @@ export function fakeGithub(
       writes.push(`put ${branch} ${path}`);
     },
     firstAuthor: async () => ({ login: "travis", pull: 12 }),
-    openPull: async (branch) => {
+    openBranchPull: async (branch) => {
       writes.push(`pull ${branch}`);
       return 50 + writes.length;
     },
@@ -75,7 +77,7 @@ export function fakeGithub(
     hasComment: async () => false,
     comment: async () => {},
     squashMerge: async () => {},
-  };
+  });
   const deps: DeriveDeps = {
     github,
     appendRow: async (r) => {

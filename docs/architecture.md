@@ -77,7 +77,6 @@ function of the post files, whatever order they are read in, and carries no othe
   `null`), `outcome`, `reason`, `at` (UTC) and `head` (the commit decided). A decision whose line
   cannot be written is a `hold`, and the merge row is written before the merge. A head commit that
   was quarantined or rejected is not decided again; a hold is retried after `retryHoldMinutes`.
-<<<<<<< HEAD
 - **Derived files** (`src/bot/derive.ts`). At the start of each pass the bot reads main and, for
   each thread whose post files changed, validates every post with `validatePost`. If all pass, and
   `thread.md` differs from the compile, it opens a pull request from `bot/thread-<thread>` that
@@ -89,7 +88,6 @@ function of the post files, whatever order they are read in, and carries no othe
   pull request touching only `thread.md` files skips them, as its own `derived` stage in the log.
   Their rows have `pr` 0, stage `thread` or `announce`, and `head` the thread's tree SHA or the
   topic: that is the only state, so a pass cut short is finished by the next.
-=======
 - **Quarantine.** The one account-level block is a file per login under
   `<privateClonePath>/quarantine/`, written in the clone and never committed or pushed. Before the
   scope check and every stage, a pull request whose author has a file there is decided `quarantine`
@@ -110,7 +108,6 @@ function of the post files, whatever order they are read in, and carries no othe
 - **Comments** are read from the repository since a cursor kept as a log row (stage `comments`);
   the first pass starts at now. Each comment is acted on once, found by a row whose `head` is
   `comment:<id>`.
->>>>>>> origin/main
 
 ## Posting
 

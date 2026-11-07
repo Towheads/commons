@@ -80,15 +80,11 @@ export async function run(
       return [];
     }
   })();
-<<<<<<< HEAD
   const calls = all.filter(
     (c) => own(c) || !baseline.some((b) => b.method === c.method && b.url === c.url),
   );
-  return { calls, all, log, result, dirs };
-=======
   /** The decision rows, without the comment cursor the bot writes on its first pass. */
   const log = rows.filter((l) => l.stage !== "comments");
-  return { calls, log, rows, result, dirs };
->>>>>>> origin/main
+  return { calls, all, log, rows, result, dirs };
 }
 export const merges = (calls: Call[]) => calls.filter((c) => c.url.includes("/merge"));

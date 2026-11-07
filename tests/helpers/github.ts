@@ -19,6 +19,15 @@ export function stubGithub(overrides: Partial<Github>): Github {
     "deleteBranch",
     "deleteFile",
     "openPull",
+    "openBranchPull",
+    "login",
+    "mainHead",
+    "tree",
+    "readFile",
+    "branchExists",
+    "setBranch",
+    "putFile",
+    "firstAuthor",
     "closePull",
   ] as const;
   const all = Object.fromEntries(names.map((n) => [n, unstubbed(n)])) as unknown as Github;

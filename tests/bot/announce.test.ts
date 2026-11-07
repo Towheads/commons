@@ -98,7 +98,7 @@ describe("announcing a wiki topic", () => {
   test("a topic whose origin cannot be found is skipped and reported, and the next is still announced", async () => {
     const f = fakeGithub({}, { wiki: ["dune", "emma"] });
     const real = f.github.firstAuthor;
-    f.github.firstAuthor = async (p) => {
+    f.github.firstAuthor = async (p: string) => {
       if (p.endsWith("dune")) throw new Error("no pull request added it");
       return real(p);
     };

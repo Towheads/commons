@@ -43,6 +43,7 @@ function setup(files: { path: string }[]) {
   const rows: DecisionRow[] = [];
   const deps: HandleDeps = {
     botLogin: "commons-bot",
+    clonePath: "/nonexistent-clone",
     github: {
       listFiles: async () => files,
       hasComment: async () => false,

@@ -80,12 +80,18 @@ describe("the GitHub client's write side", () => {
       "no pull request",
     );
   });
-  test("openPull returns the number, 0 when the branch already has one, and throws otherwise", async () => {
-    expect(await serve([{ status: 201, body: { number: 5 } }]).gh.openPull("b", "t", "x")).toBe(5);
+  test("openBranchPull returns the number, 0 when the branch already has one, and throws otherwise", async () => {
+    expect(
+      await serve([{ status: 201, body: { number: 5 } }]).gh.openBranchPull("b", "t", "x"),
+    ).toBe(5);
     const dup = { status: 422, body: { message: "A pull request already exists for Towheads:b" } };
-    expect(await serve([dup]).gh.openPull("b", "t", "x")).toBe(0);
+    expect(await serve([dup]).gh.openBranchPull("b", "t", "x")).toBe(0);
     await expect(
-      serve([{ status: 422, body: { message: "No commits between" } }]).gh.openPull("b", "t", "x"),
+      serve([{ status: 422, body: { message: "No commits between" } }]).gh.openBranchPull(
+        "b",
+        "t",
+        "x",
+      ),
     ).rejects.toThrow("422");
   });
 });

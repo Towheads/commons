@@ -101,7 +101,7 @@ describe("derive, the thread files", () => {
     const before = scratch();
     await derive(fakeGithub(files).deps, [], "commons-bot");
     const broken = fakeGithub(files);
-    broken.github.openPull = async () => {
+    broken.github.openBranchPull = async () => {
       throw new Error("GitHub is down");
     };
     await derive(broken.deps, [], "commons-bot");

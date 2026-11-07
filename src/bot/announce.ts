@@ -98,7 +98,7 @@ export async function announce(c: AnnounceContext): Promise<void> {
       }
       await c.github.setBranch(branch, c.commit);
       await c.github.putFile(branch, path, text, `Announce wiki/${topic}/`);
-      const pr = await c.github.openPull(
+      const pr = await c.github.openBranchPull(
         branch,
         `Announce wiki/${topic}/`,
         `Announces the new wiki topic ${topic} with one post in thread ${topic}.`,

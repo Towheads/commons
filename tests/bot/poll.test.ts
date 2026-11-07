@@ -58,6 +58,7 @@ describe("runCycle when the derive pass fails", () => {
       config: sampleConfig(dirs.clone, dirs.logPath),
       github: {
         login: async () => "commons-bot",
+        listCommentsSince: async () => [],
         mainHead: async () => {
           throw new Error("main unreadable");
         },
@@ -67,6 +68,7 @@ describe("runCycle when the derive pass fails", () => {
           return [{ number: 9, head: "abc123", title: "t", author: "someone", draft: false }];
         },
       },
+      appendRow: async () => {},
       warn: (m: string) => warnings.push(m),
       now: () => new Date(),
     } as unknown as CycleDeps;

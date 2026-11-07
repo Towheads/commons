@@ -4,7 +4,8 @@ import { dirname, join } from "node:path";
 import { frontMatter } from "../validate/frontmatter.ts";
 import { validatePost } from "../validate/index.ts";
 import { announce } from "./announce.ts";
-import type { Github, TreeEntry } from "./github.ts";
+import type { Github } from "./github.ts";
+import type { TreeEntry } from "./github-board.ts";
 import { errorText } from "./pipeline.ts";
 import { compileThread } from "./thread.ts";
 import type { DecisionRow } from "./types.ts";
@@ -144,7 +145,7 @@ async function rebuild(d: Rebuild, thread: string, t: Thread): Promise<void> {
   const branch = `bot/thread-${thread}`;
   await d.github.setBranch(branch, d.commit);
   await d.github.putFile(branch, path, want, `Compile ${path}`, t.threadMd?.sha);
-  const pr = await d.github.openPull(
+  const pr = await d.github.openBranchPull(
     branch,
     `Compile ${path}`,
     "Derived from the post files in the thread; nobody edits it.",

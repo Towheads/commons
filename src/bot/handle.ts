@@ -37,12 +37,7 @@ const HELD_COMMENT = `${HELD_MARKER}\nThis pull request is held for review. It h
  * comment. The merge row is written before the merge, so a merge is never unlogged.
  */
 export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<Decision> {
-<<<<<<< HEAD
-  const files = await deps.github.listFiles(pull.number);
-  const row: RowFor = (stage, d) => ({
-=======
-  const row = (stage: string, d: Omit<Decision, "stage">): DecisionRow => ({
->>>>>>> origin/main
+  const row: RowOf = (stage, d) => ({
     pr: pull.number,
     stage,
     model: null,
@@ -80,48 +75,34 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
   return decision;
 }
 
-<<<<<<< HEAD
-type RowFor = (stage: string, d: Omit<Decision, "stage">) => DecisionRow;
+type RowOf = (stage: string, d: Omit<Decision, "stage">) => DecisionRow;
 
 /** Writes the decision's row; a row that cannot be written turns it into a hold. */
-async function logged(deps: HandleDeps, row: RowFor, decision: Decision): Promise<Decision> {
+async function logged(deps: HandleDeps, row: RowOf, decision: Decision): Promise<Decision> {
   try {
     await deps.appendRow(row(decision.stage, decision));
     return decision;
   } catch (e) {
     return {
       stage: decision.stage,
-=======
-type RowOf = (stage: string, d: Omit<Decision, "stage">) => DecisionRow;
-
-/** The account-level block: logged, never merged, the member told once and how to appeal. */
-async function quarantined(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<Decision> {
-  let decision: Decision = {
-    stage: "quarantine",
-    outcome: "quarantine",
-    reason: `${pull.author} is quarantined`,
-  };
-  try {
-    await deps.appendRow(row("quarantine", decision));
-  } catch (e) {
-    decision = {
-      stage: "quarantine",
->>>>>>> origin/main
       outcome: "hold",
       reason: `decision log write failed: ${errorText(e)}`,
     };
   }
-<<<<<<< HEAD
 }
 
-async function merge(deps: HandleDeps, pull: PullSummary, row: RowFor): Promise<Decision> {
-=======
+/** The account-level block: logged, never merged, the member told once and how to appeal. */
+async function quarantined(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<Decision> {
+  const decision = await logged(deps, row, {
+    stage: "quarantine",
+    outcome: "quarantine",
+    reason: `${pull.author} is quarantined`,
+  });
   await noticeOnce(deps, pull.number, pull.head);
   return decision;
 }
 
 async function merge(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<Decision> {
->>>>>>> origin/main
   const pass = { outcome: "pass", reason: `squash merging at ${pull.head}` } as const;
   try {
     await deps.appendRow(row("merge", pass));
