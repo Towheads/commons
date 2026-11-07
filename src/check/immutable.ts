@@ -1,3 +1,4 @@
+import { parseCount, readCommitted } from "./count.ts";
 import { git } from "./git.ts";
 
 export interface Env {
@@ -51,5 +52,18 @@ export function immutableFailures(root: string, env: Env = process.env): string[
       out.push(`${path}: an acceptance test that exists on the base is changed`);
     }
   }
+  out.push(...countLoweredFailures(root, resolved.base));
   return out;
+}
+
+/** No PR lowers tests/count: the file at HEAD's working tree is not below the one on the base. */
+function countLoweredFailures(root: string, base: string): string[] {
+  const shown = git(root, ["show", `${base}:tests/count`]);
+  if (shown.status !== 0) return [];
+  const before = parseCount(shown.stdout);
+  if (before === undefined) return [];
+  const after = readCommitted(root);
+  if (after !== undefined && after >= before) return [];
+  const now = after === undefined ? "missing or not an integer" : String(after);
+  return [`tests/count: ${now}, below ${before} on the base`];
 }

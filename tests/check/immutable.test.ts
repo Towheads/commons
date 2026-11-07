@@ -15,6 +15,41 @@ function onBranch(files: Record<string, string>): string {
   return root;
 }
 
+describe("tests/count never falls below the base's", () => {
+  test("lowering it fails, even with the tests deleted inside a file that stays", () => {
+    const root = onBranch({ "tests/count": "60\n", "tests/a.test.ts": "a\n" });
+    write(root, { "tests/count": "50\n", "tests/a.test.ts": "fewer\n" });
+    commit(root);
+    expect(immutableFailures(root, base)).toEqual(["tests/count: 50, below 60 on the base"]);
+  });
+  test("an uncommitted lowering is caught too", () => {
+    const root = onBranch({ "tests/count": "60\n" });
+    write(root, { "tests/count": "59\n" });
+    expect(immutableFailures(root, base)).toHaveLength(1);
+  });
+  test("deleting it, or making it not an integer, fails", () => {
+    const root = onBranch({ "tests/count": "60\n" });
+    write(root, { "tests/count": "many\n" });
+    commit(root);
+    expect(immutableFailures(root, base)).toEqual([
+      "tests/count: missing or not an integer, below 60 on the base",
+    ]);
+  });
+  test("keeping it or raising it passes", () => {
+    const root = onBranch({ "tests/count": "60\n" });
+    expect(immutableFailures(root, base)).toEqual([]);
+    write(root, { "tests/count": "61\n" });
+    commit(root);
+    expect(immutableFailures(root, base)).toEqual([]);
+  });
+  test("a base with no tests/count has nothing to fall below", () => {
+    const root = onBranch({});
+    write(root, { "tests/count": "1\n" });
+    commit(root);
+    expect(immutableFailures(root, base)).toEqual([]);
+  });
+});
+
 describe("tests are read-only to the PR", () => {
   test("adding new files, even under tests/issues/, passes", () => {
     const root = onBranch({ "tests/issues/1.test.ts": "a\n" });

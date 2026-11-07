@@ -16,12 +16,16 @@ export function parseVitestJson(text: string): VitestCounts {
   return { passed: num("numPassedTests"), failed: num("numFailedTests") };
 }
 
-/** Reads tests/count: a single non-negative integer. */
+/** The text of a tests/count file: a single non-negative integer, else undefined. */
+export function parseCount(text: string): number | undefined {
+  const t = text.trim();
+  return /^\d+$/.test(t) ? Number(t) : undefined;
+}
+
+/** Reads tests/count. */
 export function readCommitted(root: string): number | undefined {
   const path = join(root, "tests", "count");
-  if (!existsSync(path)) return undefined;
-  const text = readFileSync(path, "utf8").trim();
-  return /^\d+$/.test(text) ? Number(text) : undefined;
+  return existsSync(path) ? parseCount(readFileSync(path, "utf8")) : undefined;
 }
 
 function vitestBin(): string {
