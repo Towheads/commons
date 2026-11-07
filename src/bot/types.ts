@@ -23,6 +23,10 @@ export type Rulebook = Readonly<Record<string, unknown>>;
 
 export interface PullFile {
   path: string;
+  /** GitHub's file status: added, modified, removed, renamed, copied, changed or unchanged. */
+  status: string;
+  /** The blob id of the file at the pull request's head. */
+  sha: string;
   /** The path a renamed file came from. */
   previous?: string;
 }
@@ -33,6 +37,20 @@ export interface PullSummary {
   head: string;
   title: string;
   author: string;
+}
+
+/** One file of main's tree. */
+export interface TreeEntry {
+  path: string;
+  sha: string;
+}
+
+/** What a stage may read of the public repo. Read-only: only the pipeline writes. */
+export interface RepoReader {
+  /** The text of a blob. Blobs never change, so a reader may remember them. */
+  blob(sha: string): Promise<string>;
+  /** Every file under board/ on main. Throws when GitHub cuts the listing short. */
+  mainBoard(): Promise<TreeEntry[]>;
 }
 
 /** A pull request as the command handlers need it. */
@@ -57,6 +75,7 @@ export interface IssueComment {
 
 export interface PullContext extends PullSummary {
   files: readonly PullFile[];
+  repo: RepoReader;
   rulebook: Rulebook;
   model: ModelClient;
   /** Reads a file as it is at the reviewed head commit. */

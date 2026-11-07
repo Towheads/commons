@@ -33,7 +33,7 @@ export const filesJson = (n: number, paths: string[]) =>
     "GET",
     `/pulls/${n}/files?per_page=100&page=1`,
     200,
-    paths.map((filename) => ({ filename })),
+    paths.map((filename, i) => ({ filename, status: "added", sha: `f${i}` })),
   );
 export const pullInfo = (n: number, login: string, merged: boolean) =>
   inline("GET", `/pulls/${n}`, 200, {
