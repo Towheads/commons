@@ -8,7 +8,9 @@ export interface Exchange {
   url: string;
   status: number;
   /** The name of a file under tests/bot/fixtures/. */
-  fixture: string;
+  fixture?: string;
+  /** Or the reply inline, for a case too small to deserve a file. */
+  json?: unknown;
 }
 
 export interface Call {
@@ -34,7 +36,9 @@ export function replay(exchanges: Exchange[]) {
     const full = `${url.origin}${url.pathname}${url.search}`;
     const hit = exchanges.find((e) => e.method === method && e.url === full);
     if (hit === undefined) throw new Error(`no recorded exchange for ${method} ${url}`);
-    return new Response(fixture(hit.fixture), { status: hit.status });
+    if (hit.status === 204) return new Response(null, { status: 204 });
+    const reply = hit.json !== undefined ? JSON.stringify(hit.json) : fixture(hit.fixture ?? "");
+    return new Response(reply, { status: hit.status });
   }) as typeof fetch;
   return { fetchFn, calls };
 }
