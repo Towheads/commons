@@ -21,6 +21,8 @@ export interface Opts {
   ghLogin?: string;
   /** The version of node that `brew install node@22` provides. */
   brewNode?: string;
+  /** Command lines that exit 1, each matched as a prefix of the stub's name and arguments. */
+  failing?: string[];
 }
 
 const ALL = ["git", "gh", "node", "npm", "brew", "claude", "codex"];
@@ -50,6 +52,14 @@ function body(name: string, o: Required<Opts>, prefix: string): string {
   }
 }
 
+/** Lines making the stub exit 1 when its command line starts with one of `o.failing`. */
+function failure(name: string, o: Required<Opts>): string {
+  const cases = o.failing.filter((f) => f.split(" ")[0] === name);
+  if (cases.length === 0) return "";
+  const arms = cases.map((f) => `  "${f} "*) exit 1 ;;`).join("\n");
+  return `case "${name} $* " in\n${arms}\nesac\n`;
+}
+
 /** A clone holding the real scripts/setup, a PATH of stubs only, and a fresh home. */
 export function sandbox(opts: Opts = {}) {
   const o: Required<Opts> = {
@@ -58,6 +68,7 @@ export function sandbox(opts: Opts = {}) {
     ghLoggedIn: true,
     ghLogin: "ann-lee",
     brewNode: "v22.20.0",
+    failing: [],
     ...opts,
   };
   const clone = join(tempDir(), "clone");
@@ -77,7 +88,7 @@ export function sandbox(opts: Opts = {}) {
   for (const name of o.have) {
     const file = join(bin, name);
     const logLine = `printf '%s' ${name} >> "$LOG"; for a in "$@"; do printf ' %s' "$a" >> "$LOG"; done; echo >> "$LOG"`;
-    writeFileSync(file, `#!/bin/sh\n${logLine}\n${body(name, o, prefix)}\n`);
+    writeFileSync(file, `#!/bin/sh\n${logLine}\n${failure(name, o)}${body(name, o, prefix)}\n`);
     chmodSync(file, 0o755);
   }
   const env = { PATH: `${bin}:${tools}`, HOME: tempDir(), LOG: log };
