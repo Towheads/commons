@@ -4,7 +4,16 @@ import { describe, expect, test } from "vitest";
 import { startBot } from "../../src/bot/main.ts";
 import { stageRegistry } from "../../src/bot/stages.ts";
 import { botDirs, sampleConfig } from "../helpers/bot.ts";
-import { API, comments, files, merge, merges, postComment, pulls } from "../helpers/botrun.ts";
+import {
+  API,
+  baseline,
+  comments,
+  files,
+  merge,
+  merges,
+  postComment,
+  pulls,
+} from "../helpers/botrun.ts";
 import { type Exchange, replay } from "../helpers/replay.ts";
 
 const get = (path: string, fixture: string): Exchange => ({
@@ -48,6 +57,7 @@ async function cycle(thread: string, exchanges: Exchange[], rulebook = '{"altern
     pulls("pulls.json"),
     files(7, `files-board-${thread}.json`),
     ...exchanges,
+    ...baseline,
     comments(7, "comments-empty.json"),
     postComment(7),
     merge(7),
