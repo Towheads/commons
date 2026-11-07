@@ -37,7 +37,6 @@ export interface PullSummary {
   author: string;
 }
 
-<<<<<<< HEAD
 /** What a stage may read beyond the pull request: comments, label events, files, the clone, the log. No write handle. */
 export interface StageRead {
   github: Pick<Github, "listComments" | "listEvents" | "readFile">;
@@ -57,7 +56,8 @@ export interface World {
   appendRow: (row: DecisionRow) => Promise<void>;
   now: () => Date;
   warn: (message: string) => void;
-=======
+}
+
 /** A pull request as the command handlers need it. */
 export interface PullInfo {
   number: number;
@@ -76,7 +76,6 @@ export interface IssueComment {
   body: string;
   /** UTC ISO 8601, the time GitHub last updated it. */
   updated: string;
->>>>>>> origin/main
 }
 
 export interface PullContext extends PullSummary {

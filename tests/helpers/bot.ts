@@ -11,6 +11,7 @@ import type {
   PullSummary,
   World,
 } from "../../src/bot/types.ts";
+import { stubGithub } from "./github.ts";
 
 export function sampleConfig(privateClonePath: string, logPath: string): Config {
   return {
@@ -79,7 +80,7 @@ export function holdWorld(o: WorldOptions) {
     const posted = o.pulls.find((p) => p.number === n)?.posted;
     return `---\nauthor: x\nposted: ${posted}\n---\nbody of ${n}`;
   };
-  const github: Github = {
+  const github: Github = stubGithub({
     listOpenPulls: async () => pulls,
     listFiles: async (n) => [{ path: `board/t/${n}.md` }],
     hasComment: async (n, marker) =>
@@ -97,7 +98,7 @@ export function holdWorld(o: WorldOptions) {
     removeLabel: async (n, name) => {
       calls.push(`unlabel ${n} ${name}`);
     },
-  };
+  });
   const model: ModelClient = {
     name: "qwen",
     chat: (m) => (o.chat ?? (async () => "{}"))(m),

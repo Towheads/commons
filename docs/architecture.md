@@ -110,8 +110,11 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   or the label `approved` applied by the approver, releases the hold: the login is recorded as
   approved and the post merges. It counts only if made after the bot's first `first-post` hold on
   the current head commit, so a push needs the word again. The same from anyone else does nothing.
-- **The queue** (`src/bot/queue.ts`), run by the handler after a `first-post` hold, never by the
-  stage, shows at most ten held first posts per UTC day. A shown post
+- **The queue** (`src/bot/queue.ts`), run once at the end of every pass by `runCycle` (when the
+  config lists the hold stage), after every open pull request of the pass is decided, never by the
+  stage or the handler, shows at most ten held first posts per UTC day. It reads the log afresh, so
+  one ranking covers every post held in the pass. A queue that fails is reported and never fails
+  the pass or releases a hold. A shown post
   gets the label `first-post-today` and a comment, marked `<!-- commons-bot:rank day=... -->`, with
   its rank, the model's one-line reason (at most 200 characters, mentions and links stripped) and,
   when the model says so, the held post it nearly duplicates. Waiting posts go first in their
@@ -120,7 +123,7 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   call fails, or its reply is unparseable, omits or repeats a post or names an unknown one, the batch
   is ordered by the posts' `posted` (ties by number), each comment says the model was unavailable,
   and no post is dropped. A shown post is not shown again; it stays open and approvable. The first
-  pass of a new day removes yesterday's label. A post shown today is decided again every pass, so
+  pass of a new day removes yesterday's label, even when no pull request was decided in it. A post shown today is decided again every pass, so
   the word merges it within one cycle; other held posts wait for `retryHoldMinutes`.
 - **Queue rows** are decision-log rows with stage `queue`, outcome `hold` and a JSON reason: `state`
   (`shown`, `waiting` or `expired`), `day`, `pos`, and for a shown post `rank`, `why`, `duplicateOf`.

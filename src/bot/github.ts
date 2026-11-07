@@ -22,7 +22,6 @@ export interface Github {
   hasComment(pr: number, marker: string): Promise<boolean>;
   comment(pr: number, body: string): Promise<void>;
   squashMerge(pr: number, head: string): Promise<void>;
-<<<<<<< HEAD
   listComments(pr: number): Promise<Note[]>;
   listEvents(pr: number): Promise<LabelEvent[]>;
   /** The text of a file at a commit. */
@@ -30,7 +29,6 @@ export interface Github {
   addLabel(pr: number, name: string): Promise<void>;
   /** A label the pull request does not carry is not an error. */
   removeLabel(pr: number, name: string): Promise<void>;
-=======
   /** Comments on issues and pull requests updated at or after `since` (UTC ISO 8601). */
   listCommentsSince(since: string): Promise<IssueComment[]>;
   getPull(pr: number): Promise<PullInfo>;
@@ -41,7 +39,6 @@ export interface Github {
   deleteFile(path: string, branch: string, message: string): Promise<void>;
   openPull(args: { title: string; head: string; base: string; body: string }): Promise<PullSummary>;
   closePull(pr: number): Promise<void>;
->>>>>>> origin/main
 }
 
 type Json = Record<string, unknown>;
@@ -129,7 +126,6 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     async squashMerge(pr, head) {
       await request("PUT", `/pulls/${pr}/merge`, { merge_method: "squash", sha: head });
     },
-<<<<<<< HEAD
     async listComments(pr) {
       return (await paged(`/issues/${pr}/comments`)).map((c) => ({
         author: login(c["user"]),
@@ -161,7 +157,7 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
       await request("DELETE", `/issues/${pr}/labels/${encodeURIComponent(name)}`).catch((e) => {
         if (!(e instanceof Error && e.message.includes("HTTP 404"))) throw e;
       });
-=======
+    },
     async listCommentsSince(since) {
       return (await paged(`/issues/comments?since=${since}`)).map((c) => ({
         id: Number(c["id"]),
@@ -199,7 +195,6 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     },
     async closePull(pr) {
       await request("PATCH", `/pulls/${pr}`, { state: "closed" });
->>>>>>> origin/main
     },
   };
 }

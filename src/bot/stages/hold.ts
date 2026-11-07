@@ -30,7 +30,7 @@ async function approvedSince(ctx: PullContext, since: number): Promise<boolean> 
 /**
  * Holds the first post of a login with no approved post, with reason `first-post`. The approver's
  * word, said after the bot held this head commit, releases it and records the login as approved
- * for good. The handler then shows it in the daily queue.
+ * for good. The cycle then shows it in the daily queue.
  */
 export const hold: Stage = async (ctx) => {
   const world = ctx.read;

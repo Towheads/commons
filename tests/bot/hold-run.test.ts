@@ -63,8 +63,8 @@ describe("the hold stage, run by the bot from its config", () => {
     const bodies = r.calls
       .filter((c) => c.method === "POST" && c.url.startsWith(API))
       .map((c) => c.body ?? "");
-    expect(bodies[0]).toContain("Rank 1 in the queue");
-    expect(bodies[0]).toContain("Reason: A short hello from a new member all");
+    const rank = bodies.find((b) => b.includes("Rank 1 in the queue")) ?? "";
+    expect(rank).toContain("Reason: A short hello from a new member all");
     expect(bodies).toContain(JSON.stringify({ labels: ["first-post-today"] }));
   });
 
@@ -86,7 +86,7 @@ describe("the hold stage, run by the bot from its config", () => {
   });
 });
 
-describe("the handler runs the queue, not the stage", () => {
+describe("the handler runs the stage, the cycle runs the queue", () => {
   const setup = (listOpenPulls: () => Promise<never>, onStage: Stage) => {
     const w = holdWorld(one);
     const github = { ...w.world.github, listOpenPulls };
@@ -95,6 +95,7 @@ describe("the handler runs the queue, not the stage", () => {
       stages: [{ name: "hold", run: onStage }],
       model: w.world.model,
       rulebook: {},
+      clonePath: w.dirs.clone,
       env: { privateClonePath: w.dirs.clone, approver: "travis", rows: w.world.rows },
       appendRow: w.world.appendRow,
       now: w.world.now,
@@ -120,12 +121,12 @@ describe("the handler runs the queue, not the stage", () => {
       "readFile",
     ]);
   });
-  test("a queue that fails leaves the first post held, not dropped, and says so", async () => {
+  test("handlePull leaves the queue to the cycle: a first-post hold calls no GitHub list", async () => {
     const s = setup(async () => {
       throw new Error("GitHub is down");
     }, hold);
     const d = await handlePull(s.deps, s.pull);
     expect(d).toEqual({ stage: "hold", outcome: "hold", reason: "first-post" });
-    expect(s.w.calls).toContain("warn queue for #7 failed: GitHub is down");
+    expect(s.w.calls.filter((c) => c.startsWith("warn"))).toEqual([]);
   });
 });

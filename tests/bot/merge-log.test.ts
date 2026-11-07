@@ -19,17 +19,13 @@ function setup(failOn: string | undefined) {
       squashMerge: async (_pr, head) => {
         events.push(`merge ${head}`);
       },
-<<<<<<< HEAD
       listComments: async () => [],
       listEvents: async () => [],
       readFile: async () => "",
       addLabel: async () => {},
       removeLabel: async () => {},
-    },
-    env: { privateClonePath: "/priv", approver: undefined, rows: async () => [] },
-=======
     }),
->>>>>>> origin/main
+    env: { privateClonePath: "/priv", approver: undefined, rows: async () => [] },
     stages: [{ name: "first", run: async () => ({ outcome: "pass", reason: "ok" }) }],
     model: { name: "m", chat: async () => "" },
     rulebook: {},
