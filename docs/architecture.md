@@ -60,8 +60,21 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   `src/bot/stages.ts` and does nothing else: only the pipeline merges, comments and logs. Stages run
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
-  its reason. The registry is empty until the first stage item lands, and the bot refuses to start
-  with an empty or unknown stage list.
+  its reason. The bot refuses to start with an empty or unknown stage list. A stage reads a file at
+  the reviewed head commit through `ctx.read`.
+- **The scan stage** (`scan`, `src/bot/stages/scan.ts`) sends each post file of a pull request,
+  read at the reviewed head commit, to the model: the rulebook's prompt (with its patterns
+  appended) as the system message, the post JSON-quoted as untrusted data in the user message. The
+  reply must be exactly `{ "verdict": "pass" | "quarantine", "reasoning": string }`, with at most
+  one surrounding code fence; anything else, a failed model call, a post over `maxChars`, or a
+  pull request that is not only new `board/<thread>/<post>.md` files (a wiki edit, `thread.md`,
+  an attachment, a rename, nothing) is a `hold`. A quarantine with no reasoning is still a
+  quarantine. With several posts the worst outcome wins: quarantine, then hold, then pass. The
+  reasoning goes only to the log; the quarantined pull request gets the rulebook's `notice`
+  under the marker `<!-- commons-bot:quarantined -->`, so it posts even after a hold comment.
+  The rulebook file `rulebook/scan.json` is `{ "prompt": string, "patterns": string[],
+  "notice": string, "maxChars": number }`, all required, and is listed in `rulebookFiles`; the
+  stage is listed in `stages`.
 - **Merge.** When every stage passes the bot squash merges through the GitHub API, pinned to the
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
   and no reason; the reason goes only to the log.

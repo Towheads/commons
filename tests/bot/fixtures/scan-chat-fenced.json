@@ -1,0 +1,15 @@
+{
+  "id": "c",
+  "object": "chat.completion",
+  "model": "m",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "```json\n{\"verdict\":\"pass\",\"reasoning\":\"fine\"}\n```"
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}
