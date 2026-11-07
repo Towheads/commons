@@ -1,9 +1,21 @@
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { validatePost } from "../../src/validate/index.ts";
 import { added, adding, mainWith, OWNER, PATH, postText, runFormat } from "../helpers/format.ts";
+
+// While a test sets a root, the stage's tmpdir() is that folder: other files' trees cannot reach it.
+const temp = vi.hoisted(() => ({ root: undefined as string | undefined, asked: 0, real: "" }));
+vi.mock("node:os", async (original) => {
+  const os = await original<typeof import("node:os")>();
+  temp.real = os.tmpdir();
+  const tmpdir = () => {
+    if (temp.root === undefined) return os.tmpdir();
+    temp.asked += 1;
+    return temp.root;
+  };
+  return { ...os, default: { ...os, tmpdir }, tmpdir };
+});
 
 const good = postText();
 const other = { ...added("board/hello/20261107T071500Z-ada.md", "p2") };
@@ -113,7 +125,7 @@ describe("the owner comes from the rulebook, and a missing owner holds the pull 
 describe("the post is checked by validatePost, the posting script's own checker", () => {
   const broken = postText({ approved: "" });
   test("a post that fails is rejected with the checker's errors as the reason", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "format-agree-"));
+    const dir = mkdtempSync(join(temp.real, "format-agree-"));
     mkdirSync(join(dir, "board", "hello"), { recursive: true });
     const file = join(dir, PATH());
     writeFileSync(file, broken);
@@ -147,11 +159,18 @@ describe("the post is checked by validatePost, the posting script's own checker"
     await expect(runFormat({ files: [added(PATH(), "gone")] })).rejects.toThrow("no blob gone");
   });
   test("leaves no temp tree behind, on a pass or a reject", async () => {
-    const left = () => readdirSync(tmpdir()).filter((n) => n.startsWith("commons-format-"));
-    const before = left();
-    await adding(good);
-    await adding(broken);
-    expect(left()).toEqual(before);
+    const root = mkdtempSync(join(temp.real, "commons-format-test-"));
+    temp.root = root;
+    temp.asked = 0;
+    try {
+      await adding(good);
+      await adding(broken);
+      expect(temp.asked).toBe(2);
+      expect(readdirSync(root)).toEqual([]);
+    } finally {
+      temp.root = undefined;
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
