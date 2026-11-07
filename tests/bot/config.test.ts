@@ -59,6 +59,22 @@ describe("parseConfig", () => {
   });
 });
 
+describe("the approver key and the hold stage", () => {
+  const withHold = { ...base, stages: ["first", "hold"], approver: "travis" };
+  test("is read when given, and absent from a config that does not list hold", () => {
+    expect(parseConfig(JSON.stringify(withHold)).approver).toBe("travis");
+    expect("approver" in parseConfig(JSON.stringify(base))).toBe(false);
+  });
+  test.each([
+    ["hold listed with no approver", { ...withHold, approver: undefined }, /approver is required/],
+    ["hold listed with an empty approver", { ...withHold, approver: " " }, /approver/],
+    ["hold listed with an approver that is not a string", { ...withHold, approver: 7 }, /approver/],
+    ["hold not last", { ...withHold, stages: ["hold", "first"] }, /last stage/],
+  ])("refuses %s", (_name, cfg, message) => {
+    expect(() => parseConfig(JSON.stringify(cfg))).toThrow(message);
+  });
+});
+
 describe("resolveStages", () => {
   const ok: Stage = async () => ({ outcome: "pass", reason: "" });
   test("returns the stages in the configured order", () => {
@@ -70,8 +86,9 @@ describe("resolveStages", () => {
   test.each(["nope", "toString", "__proto__"])("refuses the unknown stage %s", (name) => {
     expect(() => resolveStages([name], { a: ok })).toThrow(/unknown stage/);
   });
-  test("the shipped registry is empty until a stage item lands, so the bot cannot start with it", () => {
-    expect(Object.keys(stageRegistry)).toEqual([]);
+  test("the shipped registry holds the hold stage, and a stage not yet landed is unknown", () => {
+    expect(Object.keys(stageRegistry)).toEqual(["hold"]);
+    expect(resolveStages(["hold"], stageRegistry).map((s) => s.name)).toEqual(["hold"]);
     expect(() => resolveStages(["format"], stageRegistry)).toThrow(/unknown stage/);
   });
 });

@@ -1,3 +1,5 @@
+import type { Github } from "./github.ts";
+
 /** The one statement of the outcome set; the type, the validators and the tests all derive from it. */
 export const OUTCOMES = ["pass", "hold", "quarantine", "reject"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
@@ -35,10 +37,32 @@ export interface PullSummary {
   author: string;
 }
 
+/** What a stage may read beyond the pull request: comments, label events, files, the clone, the log. No write handle. */
+export interface StageRead {
+  github: Pick<Github, "listComments" | "listEvents" | "readFile">;
+  privateClonePath: string;
+  /** The one GitHub login whose word releases a held first post. */
+  approver: string | undefined;
+  /** Every row of the decision log, read afresh. */
+  rows: () => Promise<DecisionRow[]>;
+}
+
+/** What the daily queue needs; the handler runs it after the pipeline, never a stage. */
+export interface World {
+  github: Github;
+  model: ModelClient;
+  privateClonePath: string;
+  rows: () => Promise<DecisionRow[]>;
+  appendRow: (row: DecisionRow) => Promise<void>;
+  now: () => Date;
+  warn: (message: string) => void;
+}
+
 export interface PullContext extends PullSummary {
   files: readonly PullFile[];
   rulebook: Rulebook;
   model: ModelClient;
+  read: StageRead;
 }
 
 /** The one interface every moderation stage plugs into; the pipeline alone merges, comments and logs. */
@@ -81,4 +105,6 @@ export interface Config {
   rulebookFiles: string[];
   logPath: string;
   model: ModelConfig;
+  /** A GitHub login; required when `stages` lists "hold". */
+  approver?: string;
 }

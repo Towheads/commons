@@ -1,0 +1,45 @@
+import { addApproved, readApproved } from "../approved.ts";
+import { FIRST_POST, heldSince } from "../queue.ts";
+import type { PullContext, Stage } from "../types.ts";
+
+/** The approve word: the comment's whole text, trimmed and case folded. */
+export const isApproveWord = (body: string): boolean => body.trim().toLowerCase() === "approve";
+
+/** Whether the approver said the word, by comment or label, after `since`. Nobody else counts. */
+async function approvedSince(ctx: PullContext, since: number): Promise<boolean> {
+  const approver = ctx.read.approver?.toLowerCase();
+  if (approver === undefined) throw new Error("config: no approver");
+  const after = (at: string) => Date.parse(at) > since;
+  const comments = await ctx.read.github.listComments(ctx.number);
+  if (
+    comments.some(
+      (c) => c.author.toLowerCase() === approver && isApproveWord(c.body) && after(c.at),
+    )
+  )
+    return true;
+  const events = await ctx.read.github.listEvents(ctx.number);
+  return events.some(
+    (e) =>
+      e.event === "labeled" &&
+      e.label === "approved" &&
+      e.actor.toLowerCase() === approver &&
+      after(e.at),
+  );
+}
+
+/**
+ * Holds the first post of a login with no approved post, with reason `first-post`. The approver's
+ * word, said after the bot held this head commit, releases it and records the login as approved
+ * for good. The handler then shows it in the daily queue.
+ */
+export const hold: Stage = async (ctx) => {
+  const world = ctx.read;
+  if ((await readApproved(world.privateClonePath)).has(ctx.author.toLowerCase()))
+    return { outcome: "pass", reason: "author has an approved post" };
+  const since = heldSince(await world.rows(), ctx.number, ctx.head);
+  if (since !== undefined && (await approvedSince(ctx, since))) {
+    await addApproved(world.privateClonePath, ctx.author);
+    return { outcome: "pass", reason: `first post approved by ${world.approver}` };
+  }
+  return { outcome: "hold", reason: FIRST_POST };
+};

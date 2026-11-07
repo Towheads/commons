@@ -1,5 +1,6 @@
 import type { Github } from "./github.ts";
 import { errorText, runPipeline } from "./pipeline.ts";
+import { admit, FIRST_POST } from "./queue.ts";
 import { outOfScopePaths } from "./scope.ts";
 import type {
   Decision,
@@ -8,6 +9,7 @@ import type {
   NamedStage,
   PullSummary,
   Rulebook,
+  StageRead,
 } from "./types.ts";
 
 export interface HandleDeps {
@@ -15,6 +17,8 @@ export interface HandleDeps {
   stages: readonly NamedStage[];
   model: ModelClient;
   rulebook: Rulebook;
+  /** What a stage reaches beyond GitHub, the log and the clock. */
+  env: Pick<StageRead, "privateClonePath" | "approver" | "rows">;
   appendRow: (row: DecisionRow) => Promise<void>;
   now: () => Date;
   warn: (message: string) => void;
@@ -58,8 +62,22 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
       };
     }
   } else {
-    decision = await runPipeline(deps.stages, { ...pull, files, rulebook: deps.rulebook }, deps);
+    const gh = deps.github;
+    const read: StageRead = {
+      github: {
+        listComments: (n) => gh.listComments(n),
+        listEvents: (n) => gh.listEvents(n),
+        readFile: (path, ref) => gh.readFile(path, ref),
+      },
+      ...deps.env,
+    };
+    decision = await runPipeline(
+      deps.stages,
+      { ...pull, files, rulebook: deps.rulebook, read },
+      deps,
+    );
     if (decision.outcome === "pass") decision = await merge(deps, pull, row);
+    else if (decision.stage === "hold" && decision.reason === FIRST_POST) await queue(deps, pull);
   }
   if (decision.outcome !== "pass") await commentOnce(deps, pull.number);
   return decision;
@@ -98,5 +116,14 @@ async function commentOnce(deps: HandleDeps, pr: number): Promise<void> {
       await deps.github.comment(pr, HELD_COMMENT);
   } catch (e) {
     deps.warn(`comment on #${pr} failed: ${errorText(e)}`);
+  }
+}
+
+/** Shows the held first post in today's queue. The post stays held whatever happens here. */
+async function queue(deps: HandleDeps, pull: PullSummary): Promise<void> {
+  try {
+    await admit({ ...deps, ...deps.env });
+  } catch (e) {
+    deps.warn(`queue for #${pull.number} failed: ${errorText(e)}`);
   }
 }

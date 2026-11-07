@@ -7,10 +7,12 @@ import {
   OUTCOMES,
   type Outcome,
   type Stage,
+  type StageRead,
   type StageResult,
 } from "../../src/bot/types.ts";
 
-const pull = { number: 7, head: "abc", title: "t", author: "ada", files: [], rulebook: {} };
+const read = {} as unknown as StageRead;
+const pull = { number: 7, head: "abc", title: "t", author: "ada", files: [], rulebook: {}, read };
 const model: ModelClient = { name: "qwen", chat: async () => "ok" };
 
 function setup(appendRow?: (row: DecisionRow) => Promise<void>) {
@@ -80,7 +82,16 @@ describe("the stages run in order and stop at the first that does not pass", () 
     };
     const { deps } = setup();
     await runPipeline(named(["spy", spy]), pull, deps);
-    expect(keys).toEqual(["author", "files", "head", "model", "number", "rulebook", "title"]);
+    expect(keys).toEqual([
+      "author",
+      "files",
+      "head",
+      "model",
+      "number",
+      "read",
+      "rulebook",
+      "title",
+    ]);
     expect(modelKeys).toEqual(["chat", "name"]);
   });
   test("all pass is a pass with one row per stage", async () => {

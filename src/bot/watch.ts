@@ -1,10 +1,11 @@
 import { needsDecision, readRows } from "./decision-log.ts";
 import { type HandleDeps, handlePull } from "./handle.ts";
 import { errorText } from "./pipeline.ts";
+import { dayOf, shownOn } from "./queue.ts";
 import { loadRulebook } from "./rulebook.ts";
 import type { Config } from "./types.ts";
 
-export interface CycleDeps extends Omit<HandleDeps, "rulebook"> {
+export interface CycleDeps extends Omit<HandleDeps, "rulebook" | "env"> {
   config: Config;
 }
 
@@ -18,11 +19,19 @@ export async function runCycle(deps: CycleDeps): Promise<number> {
   const rulebook = await loadRulebook(config.privateClonePath, config.rulebookFiles);
   const rows = await readRows(config.logPath);
   const retryMs = config.retryHoldMinutes * 60_000;
+  const env = {
+    privateClonePath: config.privateClonePath,
+    approver: config.approver,
+    rows: () => readRows(config.logPath),
+  };
+  // A post shown in today's queue is looked at every pass, so the word releases it within one cycle.
+  const shown = shownOn(rows, dayOf(deps.now()));
   let handled = 0;
   for (const pull of await deps.github.listOpenPulls()) {
-    if (!needsDecision(rows, pull.number, pull.head, deps.now(), retryMs)) continue;
+    const wait = shown.has(pull.number) ? 0 : retryMs;
+    if (!needsDecision(rows, pull.number, pull.head, deps.now(), wait)) continue;
     try {
-      await handlePull({ ...deps, rulebook }, pull);
+      await handlePull({ ...deps, rulebook, env }, pull);
       handled++;
     } catch (e) {
       deps.warn(`#${pull.number} not decided: ${errorText(e)}`);

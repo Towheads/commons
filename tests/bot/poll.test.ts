@@ -1,6 +1,8 @@
+import { writeFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { type CycleDeps, watch } from "../../src/bot/watch.ts";
-import { botDirs, sampleConfig } from "../helpers/bot.ts";
+import { botDirs, heldRow, sampleConfig } from "../helpers/bot.ts";
+import { API, comments, files, holds, pulls, run } from "../helpers/botrun.ts";
 
 /** A watcher whose GitHub fails on its first pass and is empty after; `stop` flips after `passes`. */
 function setup(passes: number, pollSeconds = 60) {
@@ -42,5 +44,33 @@ describe("watch, the polling loop", () => {
     await watch(s.deps, s.sleep, s.stop);
     expect(s.state.passes).toBe(0);
     expect(s.state.sleeps).toEqual([]);
+  });
+});
+
+describe("a post shown in today's queue", () => {
+  const stamp = (d: Date) => d.toISOString();
+  const seeded = (shown: boolean) => {
+    const dirs = botDirs();
+    const now = new Date();
+    const rows = [
+      { ...heldRow(7, stamp(new Date(now.getTime() - 60_000)), "a1b2c3d"), stage: "second" },
+    ];
+    if (shown)
+      rows.push({
+        ...rows[0],
+        stage: "queue",
+        reason: JSON.stringify({ state: "shown", day: stamp(now).slice(0, 10), pos: 1, rank: 1 }),
+      } as never);
+    writeFileSync(dirs.logPath, rows.map((r) => `${JSON.stringify(r)}\n`).join(""));
+    return dirs;
+  };
+  const ex = [pulls("pulls.json"), files(7, "files-board.json"), comments(7, "comments-held.json")];
+  test("is decided again on the next pass, before the hourly retry, so the word lands within a cycle", async () => {
+    const r = await run(ex, holds, seeded(true));
+    expect(r.calls.map((c) => c.url)).toContain(`${API}/pulls/7/files?per_page=100&page=1`);
+  });
+  test("a held post not in today's queue waits for the hourly retry", async () => {
+    const r = await run(ex, holds, seeded(false));
+    expect(r.calls.map((c) => c.url)).not.toContain(`${API}/pulls/7/files?per_page=100&page=1`);
   });
 });

@@ -1,11 +1,34 @@
 import type { PullFile, PullSummary } from "./types.ts";
 
+/** A comment on a pull request. */
+export interface Note {
+  author: string;
+  body: string;
+  /** UTC ISO 8601. */
+  at: string;
+}
+
+/** An issue event that adds or removes a label. */
+export interface LabelEvent {
+  event: string;
+  label: string;
+  actor: string;
+  at: string;
+}
+
 export interface Github {
   listOpenPulls(): Promise<PullSummary[]>;
   listFiles(pr: number): Promise<PullFile[]>;
   hasComment(pr: number, marker: string): Promise<boolean>;
   comment(pr: number, body: string): Promise<void>;
   squashMerge(pr: number, head: string): Promise<void>;
+  listComments(pr: number): Promise<Note[]>;
+  listEvents(pr: number): Promise<LabelEvent[]>;
+  /** The text of a file at a commit. */
+  readFile(path: string, ref: string): Promise<string>;
+  addLabel(pr: number, name: string): Promise<void>;
+  /** A label the pull request does not carry is not an error. */
+  removeLabel(pr: number, name: string): Promise<void>;
 }
 
 type Json = Record<string, unknown>;
@@ -19,6 +42,13 @@ function text(o: Json, key: string): string {
   const v = o[key];
   if (typeof v !== "string") throw new Error(`GitHub reply: ${key} is not a string`);
   return v;
+}
+
+/** A login that may be null in GitHub's reply (a deleted account). */
+function login(v: unknown): string {
+  return typeof v === "object" && v !== null && typeof (v as Json)["login"] === "string"
+    ? ((v as Json)["login"] as string)
+    : "";
 }
 
 const PAGE = 100;
@@ -81,6 +111,38 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     },
     async squashMerge(pr, head) {
       await request("PUT", `/pulls/${pr}/merge`, { merge_method: "squash", sha: head });
+    },
+    async listComments(pr) {
+      return (await paged(`/issues/${pr}/comments`)).map((c) => ({
+        author: login(c["user"]),
+        body: typeof c["body"] === "string" ? c["body"] : "",
+        at: text(c, "created_at"),
+      }));
+    },
+    async listEvents(pr) {
+      return (await paged(`/issues/${pr}/events`)).map((e) => ({
+        event: text(e, "event"),
+        label:
+          typeof e["label"] === "object" && e["label"] !== null
+            ? text(rec(e["label"]), "name")
+            : "",
+        actor: login(e["actor"]),
+        at: text(e, "created_at"),
+      }));
+    },
+    async readFile(path, ref) {
+      const enc = path.split("/").map(encodeURIComponent).join("/");
+      const got = rec(await request("GET", `/contents/${enc}?ref=${encodeURIComponent(ref)}`));
+      if (got["encoding"] !== "base64") throw new Error(`GitHub reply: ${path} is not base64 text`);
+      return Buffer.from(text(got, "content"), "base64").toString("utf8");
+    },
+    async addLabel(pr, name) {
+      await request("POST", `/issues/${pr}/labels`, { labels: [name] });
+    },
+    async removeLabel(pr, name) {
+      await request("DELETE", `/issues/${pr}/labels/${encodeURIComponent(name)}`).catch((e) => {
+        if (!(e instanceof Error && e.message.includes("HTTP 404"))) throw e;
+      });
     },
   };
 }

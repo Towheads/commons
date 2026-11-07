@@ -56,12 +56,19 @@ export function parseConfig(text: string): Config {
   const repo = str(o, "repo", "");
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error("config: repo must be owner/name");
   const m = obj(o["model"], "model");
+  const stages = strings(o, "stages");
+  const approver = o["approver"] === undefined ? undefined : str(o, "approver", "");
+  if (stages.includes("hold")) {
+    if (approver === undefined)
+      throw new Error('config: stages lists "hold", so approver is required');
+    if (stages.at(-1) !== "hold") throw new Error('config: "hold" must be the last stage');
+  }
   return {
     repo,
     tokenEnv: str(o, "tokenEnv", ""),
     pollSeconds: positive(o, "pollSeconds", ""),
     retryHoldMinutes: positive(o, "retryHoldMinutes", ""),
-    stages: strings(o, "stages"),
+    stages,
     privateClonePath: str(o, "privateClonePath", ""),
     rulebookFiles: strings(o, "rulebookFiles").map(rulebookName),
     logPath: str(o, "logPath", ""),
@@ -70,6 +77,7 @@ export function parseConfig(text: string): Config {
       name: str(m, "name", "model."),
       timeoutMs: positive(m, "timeoutMs", "model."),
     },
+    ...(approver === undefined ? {} : { approver }),
   };
 }
 
