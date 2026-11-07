@@ -59,7 +59,7 @@ function parsePost(path: string, text: string): Post {
 }
 
 /** The upstream's fetched tip, or HEAD when the branch has no upstream. */
-function tip(clone: string): string {
+export function tip(clone: string): string {
   const up = git(clone, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"]);
   return up.ok ? up.out.trim() : "HEAD";
 }
