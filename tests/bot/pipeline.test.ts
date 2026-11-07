@@ -86,6 +86,7 @@ describe("the stages run in order and stop at the first that does not pass", () 
     let repoKeys: string[] = [];
     const spy: Stage = async (ctx) => {
       keys = Object.keys(ctx).sort();
+      repoKeys = Object.keys(ctx.repo).sort();
       modelKeys = Object.keys(ctx.model).sort();
       repoKeys = Object.keys(ctx.repo).sort();
       return { outcome: "pass", reason: "seen" };
