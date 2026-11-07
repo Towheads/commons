@@ -71,6 +71,8 @@ export interface Setup {
   stage?: Stage;
   /** Log rows already written, after the cursor. */
   rows?: object[];
+  /** Changes the clone before the pass, to put a quarantine record in a state `quarantined` cannot. */
+  prepare?: (clone: string) => void;
 }
 
 /** One bot pass whose comment cursor is already at SINCE, over a clone with the given quarantine. */
@@ -89,6 +91,7 @@ export async function commandRun(exchanges: Exchange[], setup: Setup = {}) {
   mkdirSync(join(dirs.clone, "quarantine"), { recursive: true });
   for (const login of setup.quarantined ?? [])
     writeFileSync(join(dirs.clone, "quarantine", `${login}.json`), "{}\n");
+  setup.prepare?.(dirs.clone);
   const files = reason === null ? ["limits.json"] : ["limits.json", "quarantine.json"];
   const r = await run(exchanges, setup.stage ?? pass, dirs, (c) => ({
     ...c,

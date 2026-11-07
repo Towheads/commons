@@ -1,6 +1,6 @@
 import type { Github } from "./github.ts";
 import { errorText, runPipeline } from "./pipeline.ts";
-import { isQuarantined, noticeOnce } from "./quarantine.ts";
+import { noticeOnce, recordState } from "./quarantine.ts";
 import { outOfScopePaths } from "./scope.ts";
 import type {
   Decision,
@@ -43,7 +43,10 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
     at: deps.now().toISOString(),
     head: pull.head,
   });
-  if (await isQuarantined(deps.clonePath, pull.author)) return quarantined(deps, pull, row);
+  const state = await recordState(deps.clonePath, pull.author);
+  if (state === "quarantined") return quarantined(deps, pull, row);
+  if (state === "unreadable")
+    throw new Error(`the quarantine record for ${pull.author} cannot be read; nothing decided`);
   const files = await deps.github.listFiles(pull.number);
   const outside = outOfScopePaths(files);
   let decision: Decision;

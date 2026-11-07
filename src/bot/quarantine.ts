@@ -16,16 +16,30 @@ function recordPath(clone: string, login: string): string {
   return join(clone, "quarantine", `${login.toLowerCase()}.json`);
 }
 
-/** Whether the login is quarantined. A login GitHub cannot have was never recorded. */
-export async function isQuarantined(clone: string, login: string): Promise<boolean> {
-  if (!LOGIN.test(login.toLowerCase())) return false;
+/**
+ * Every state a login's record can be in. Only `clear` lets a pull request go on to the scope
+ * check and the stages: a record present (whatever it holds, even nothing) is `quarantined`, and a
+ * record that cannot be read leaves the state unknown, so `unreadable`, which decides nothing.
+ */
+export const RECORD_STATES = ["clear", "quarantined", "unreadable"] as const;
+export type RecordState = (typeof RECORD_STATES)[number];
+
+/** The state of the login's record. A login GitHub cannot have was never recorded, so is `clear`. */
+export async function recordState(clone: string, login: string): Promise<RecordState> {
+  if (!LOGIN.test(login.toLowerCase())) return "clear";
   try {
     await stat(recordPath(clone, login));
-    return true;
+    return "quarantined";
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw e;
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? "clear" : "unreadable";
   }
+}
+
+/** Whether the login is quarantined; an unreadable record throws rather than guess. */
+export async function isQuarantined(clone: string, login: string): Promise<boolean> {
+  const state = await recordState(clone, login);
+  if (state === "unreadable") throw new Error(`the quarantine record for ${login} cannot be read`);
+  return state === "quarantined";
 }
 
 export async function quarantine(
