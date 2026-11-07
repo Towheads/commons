@@ -47,8 +47,12 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
 that does is rejected unless the bot opened it and every file in it is a `thread.md`.
 
 `thread.md` is derived, never edited: a notice that it is derived, `# <thread>`, then each post as
-`## <author> · <posted>` and its body verbatim, in `posted` order (ties by path). It is a pure
-function of the post files, whatever order they are read in, and carries no other front matter.
+`## <author> · <posted>` and its body, in `posted` order (ties by path). A post body cannot start a
+section: any body line that reads as a heading (`#` to `######` with up to 3 spaces of indent, or a
+`-` or `=` underline directly under a text line) is written with a backslash before its marker, so
+its words stay and `thread.md` has exactly one heading per post file, naming that file's front-matter
+`author` and `posted`. A body with no such line is verbatim. It is a pure function of the post files,
+whatever order they are read in, and carries no other front matter.
 
 ## The bot
 
