@@ -65,8 +65,18 @@ function of the post files, whatever order they are read in, and carries no othe
   `src/bot/stages.ts` and does nothing else: only the pipeline merges, comments and logs. Stages run
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
-  its reason. The registry is empty until the first stage item lands, and the bot refuses to start
-  with an empty or unknown stage list.
+  its reason. The static registry is empty; a stage that needs the GitHub token, the clone or the
+  clock is built in `src/bot/main.ts` and added beside it. The bot refuses to start with an empty or
+  unknown stage list.
+- **The friction stage** (`friction`, `src/bot/stages/friction.ts`) runs the account-age gate and a
+  flat per-login daily limit. At a login's first post (the repo has no merged pull request by it),
+  an account created fewer than `minAgeDays` days ago with no public event outside the commons and
+  the login's own fork of it is `quarantine`d. Then a login with `newPostsPerDay` pull requests
+  admitted in the UTC day (`approvedPostsPerDay` once it has a merged post) is `hold` until the next
+  UTC midnight. The three numbers are read from `rulebook/friction.json`, with no defaults; a missing
+  one is a hold. The day's admitted pull request numbers per login are written to
+  `<privateClonePath>/state/friction.json` and never committed; only an admitted pull request is
+  written, so the file does not grow with repeated posting. Any GitHub failure is a `hold`.
 - **Merge.** When every stage passes the bot squash merges through the GitHub API, pinned to the
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
   and no reason; the reason goes only to the log.
