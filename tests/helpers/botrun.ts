@@ -30,13 +30,19 @@ export const chat: Exchange = {
 };
 
 /** What every pass reads before it looks at pull requests: the bot's login and an empty main. */
-const baseline: Exchange[] = [
+export const baseline: Exchange[] = [
   { method: "GET", url: "https://api.github.com/user", status: 200, fixture: "user.json" },
   gh("GET", "/git/ref/heads/main", 200, "ref-main.json"),
   gh("GET", "/git/trees/c0ffee?recursive=1", 200, "tree-empty.json"),
 ];
 
 export { gh };
+
+/** The calls a test scripted, without the per-pass reads of `baseline` it did not ask for. */
+export function visible(all: Call[], exchanges: Exchange[]): Call[] {
+  const same = (a: Call | Exchange, c: Call) => a.method === c.method && a.url === c.url;
+  return all.filter((c) => exchanges.some((e) => same(e, c)) || !baseline.some((b) => same(b, c)));
+}
 
 export const pass: Stage = async () => ({ outcome: "pass", reason: "ok" });
 export const asksModel: Stage = async (ctx) => {
@@ -58,7 +64,6 @@ export async function run(
   const cfgPath = join(dirs.root, "bot.json");
   writeFileSync(cfgPath, JSON.stringify(mutate(sampleConfig(dirs.clone, dirs.logPath))));
   const { fetchFn, calls: all } = replay([...exchanges, ...baseline]);
-  const own = (c: Call) => exchanges.some((e) => e.method === c.method && e.url === c.url);
   const env = { COMMONS_BOT_TOKEN: "test-token" };
   const result = await startBot(
     ["--config", cfgPath, "--once"],
@@ -80,9 +85,7 @@ export async function run(
       return [];
     }
   })();
-  const calls = all.filter(
-    (c) => own(c) || !baseline.some((b) => b.method === c.method && b.url === c.url),
-  );
+  const calls = visible(all, exchanges);
   /** The decision rows, without the comment cursor the bot writes on its first pass. */
   const log = rows.filter((l) => l.stage !== "comments");
   return { calls, all, log, rows, result, dirs };

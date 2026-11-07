@@ -13,7 +13,11 @@ export type Guard = { kind: "none" } | { kind: "derived" } | ({ kind: "reject" }
  * rejected unless the bot opened it and every file in it is a `thread.md`: that one is the derived
  * kind, whose content is a function of posts that already passed the stages.
  */
-export function guardThreadFiles(files: readonly PullFile[], author: string, bot: string): Guard {
+export function guardThreadFiles(
+  files: readonly Pick<PullFile, "path" | "previous">[],
+  author: string,
+  bot: string,
+): Guard {
   const paths = files.flatMap((f) => (f.previous === undefined ? [f.path] : [f.path, f.previous]));
   if (!paths.some(isThreadFile)) return { kind: "none" };
   if (author.toLowerCase() === bot.toLowerCase() && paths.every(isThreadFile)) {

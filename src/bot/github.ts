@@ -1,14 +1,8 @@
-<<<<<<< HEAD
 import { type BoardGithub, boardApi } from "./github-board.ts";
 import { GithubError, type Json, rec, text } from "./github-util.ts";
-import type { IssueComment, PullFile, PullInfo, PullSummary } from "./types.ts";
-
-export interface Github extends BoardGithub {
-=======
 import type { IssueComment, PullFile, PullInfo, PullSummary, RepoReader } from "./types.ts";
 
-export interface Github extends RepoReader {
->>>>>>> origin/main
+export interface Github extends BoardGithub, RepoReader {
   listOpenPulls(): Promise<PullSummary[]>;
   listFiles(pr: number): Promise<PullFile[]>;
   hasComment(pr: number, marker: string): Promise<boolean>;
@@ -70,14 +64,11 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
     return all;
   }
 
-<<<<<<< HEAD
   const io = { request, paged, fetchFn, token };
-  return {
-    ...boardApi(io),
-=======
   const blobs = new Map<string, string>();
 
   return {
+    ...boardApi(io),
     async blob(sha) {
       const known = blobs.get(sha);
       if (known !== undefined) return known;
@@ -96,7 +87,6 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
         .filter((e) => e["type"] === "blob" && text(e, "path").startsWith("board/"))
         .map((e) => ({ path: text(e, "path"), sha: text(e, "sha") }));
     },
->>>>>>> origin/main
     async listOpenPulls() {
       return (await paged("/pulls?state=open")).map(pullSummary);
     },
