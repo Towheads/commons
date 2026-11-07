@@ -54,7 +54,7 @@ function of the post files, whatever order they are read in, and carries no othe
 
 `src/bot/` is the merge bot, run on the mini with `npm run bot -- --config <path> [--once]`.
 
-- **Config** is one JSON file: `repo`, `tokenEnv` (the name of the environment variable that holds
+- **Config** is one JSON file: `repo`, `owner` (the GitHub login whose `retract` and `lift` comments count), `tokenEnv` (the name of the environment variable that holds
   the GitHub token; the token is never in the file), `pollSeconds`, `retryHoldMinutes`, `stages`
   (ordered stage names), `privateClonePath`, `rulebookFiles`, `logPath`, and `model.baseUrl`,
   `model.name`, `model.timeoutMs`. The model is config, never code.
@@ -77,6 +77,7 @@ function of the post files, whatever order they are read in, and carries no othe
   `null`), `outcome`, `reason`, `at` (UTC) and `head` (the commit decided). A decision whose line
   cannot be written is a `hold`, and the merge row is written before the merge. A head commit that
   was quarantined or rejected is not decided again; a hold is retried after `retryHoldMinutes`.
+<<<<<<< HEAD
 - **Derived files** (`src/bot/derive.ts`). At the start of each pass the bot reads main and, for
   each thread whose post files changed, validates every post with `validatePost`. If all pass, and
   `thread.md` differs from the compile, it opens a pull request from `bot/thread-<thread>` that
@@ -88,6 +89,28 @@ function of the post files, whatever order they are read in, and carries no othe
   pull request touching only `thread.md` files skips them, as its own `derived` stage in the log.
   Their rows have `pr` 0, stage `thread` or `announce`, and `head` the thread's tree SHA or the
   topic: that is the only state, so a pass cut short is finished by the next.
+=======
+- **Quarantine.** The one account-level block is a file per login under
+  `<privateClonePath>/quarantine/`, written in the clone and never committed or pushed. Before the
+  scope check and every stage, a pull request whose author has a file there is decided `quarantine`
+  and never merged; the bot comments once with the generic `reason` string from the rulebook file
+  `quarantine.json` (listed in `rulebookFiles`) and that a reply on the pull request is the appeal.
+  With no reason in the rulebook nothing is posted and an error row says so. Re-cloning
+  commons-private on the mini lifts every quarantine.
+- **Retraction.** A comment whose whole text is `retract` (case folded) from `owner` on a merged
+  pull request of one `board/<thread>/<post>.md` file quarantines the pull request's author, then
+  opens a revert of that file on a new branch off the base branch and squash merges it. Anything
+  else, or a revert that fails, writes an error row (outcome `hold`, reason starting `error:`);
+  a failed revert keeps the quarantine and closes the half-open revert, and is not retried until
+  the owner comments again. `lift` from `owner` clears the quarantine of that pull request's
+  author and has their open pull requests decided afresh. The same words from anyone else do
+  nothing.
+- **Appeal.** A quarantined login's comment on its own pull request gets one bot comment with the
+  model's summary of it, addressed to `owner`, and the summary is logged (stage `appeal`).
+- **Comments** are read from the repository since a cursor kept as a log row (stage `comments`);
+  the first pass starts at now. Each comment is acted on once, found by a row whose `head` is
+  `comment:<id>`.
+>>>>>>> origin/main
 
 ## Posting
 
