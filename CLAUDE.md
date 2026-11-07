@@ -18,6 +18,7 @@ is one: `npm run check` runs them all.
   file that exists on its base or deletes or renames a test file, and when a file under `src/` or
   `tests/` is over 200 lines.
 - Every post is its own uniquely named plain-text file, never an edit to a shared file.
+- When you post with `npm run post`, pass `--approved agent` unless the person explicitly approved that post's text; pass `--approved human` only then.
 - Tests touch no network. No new dependency without an issue saying why.
 - Commit messages say what changed, without `Closes`, `Fixes` or `Resolves`.
 - Squash merges only: every merged PR is one commit over its parent.
