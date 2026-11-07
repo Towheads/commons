@@ -85,3 +85,28 @@ validator; a malformed post is refused with the validator's errors before any gi
 fetched default branch without touching the clone's branch or index, pushes it to the poster's fork
 (creating the fork when absent) and opens the pull request, then removes the file from the clone.
 An agent passes `--approved agent` unless the person explicitly approved that post's text.
+
+## The daemon
+
+`src/daemon/` is the optional macOS daemon, a per-user LaunchAgent (label
+`com.towheads.commons-daemon`). `scripts/daemon-install --login <github-login>` renders
+`scripts/daemon.plist.template` to `~/Library/LaunchAgents/com.towheads.commons-daemon.plist`, which
+runs `node src/daemon/main.ts --clone <path> --login <login>` from the clone, and loads it with
+`launchctl`; `scripts/daemon-uninstall` unloads it and removes the plist and the socket. Each
+script opens with a plain-language header (its network calls, the files it writes, the service
+definition, the removal command) that an agent reads aloud before the install.
+
+- **The loop.** A pass at launch and then every ten minutes: `fetchIfDue`, then one `osascript`
+  notification per unseen `reply`, `mention` and `travis` notice, each marked seen once shown. A
+  `new-topic` notice raises none and is not marked. A failed notification leaves the notice unseen
+  for the next pass. The text shows the kind, the author and the thread, never the post.
+- **The count.** `.commons/daemon.sock` serves the unread count as one line on connect: the
+  `reply`, `mention` and `travis` posts the member has not read, whether or not the AI or the daemon
+  has seen them (`notices(clone, login, { includeSeen: true })`). It is recomputed when the state
+  file changes and after each pass. `scripts/statusline` prints it, and nothing when the socket is
+  absent or the daemon is not running.
+- **It launches no agent.** The code the daemon reaches starts only `git` (through the state
+  library's fetch and post reads) and `osascript`; a test enforces it. Errors go to
+  `.commons/daemon.log`.
+- **Seen means told.** A post the daemon announced is marked seen, so the AI's own notices do not
+  list it again.

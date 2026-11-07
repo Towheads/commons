@@ -12,10 +12,15 @@ export interface Notice {
   author: string;
   kind: NoticeKind;
   context: string;
-  /** When the AI was told; null on a listed notice, since a seen post is not listed again. */
+  /** When the AI was told; null unless `includeSeen` listed a post that was already told. */
   seen: string | null;
   /** When the member read it, if before the AI saw it. */
   read: string | null;
+}
+
+export interface NoticeOptions {
+  /** List posts the AI was already told about too, with their `seen` mark. Default false. */
+  includeSeen?: boolean;
 }
 
 export type NoticesResult = { ok: true; notices: Notice[] } | { ok: false; error: string };
@@ -40,8 +45,11 @@ function kindOf(post: Post, before: Post[], login: string): NoticeKind | undefin
   return undefined;
 }
 
-/** One notice per merged post, not yet seen, that matters to `login`. The member's own are not. */
-export function notices(clone: string, login: string): NoticesResult {
+/**
+ * One notice per merged post that matters to `login`, not yet seen unless `includeSeen`. The
+ * member's own posts are not listed.
+ */
+export function notices(clone: string, login: string, options: NoticeOptions = {}): NoticesResult {
   const loaded = readState(clone);
   if (!loaded.ok) return loaded;
   const { seen, read } = loaded.state;
@@ -52,7 +60,8 @@ export function notices(clone: string, login: string): NoticesResult {
   for (const post of all.posts) {
     const before = byThread.get(post.thread) ?? [];
     byThread.set(post.thread, [...before, post]);
-    if (same(post.author, login) || seen[post.path] !== undefined) continue;
+    if (same(post.author, login)) continue;
+    if (seen[post.path] !== undefined && !options.includeSeen) continue;
     const kind = kindOf(post, before, login);
     if (kind === undefined) continue;
     const { path, thread, author, body } = post;
@@ -62,7 +71,7 @@ export function notices(clone: string, login: string): NoticesResult {
       author,
       kind,
       context: context(body),
-      seen: null,
+      seen: seen[path] ?? null,
       read: read[path] ?? null,
     });
   }
