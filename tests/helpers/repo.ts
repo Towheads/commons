@@ -24,10 +24,16 @@ export function commit(root: string, message = "c"): void {
 
 const made: string[] = [];
 
+/** A new empty temporary directory, removed by `cleanup`. */
+export function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "commons-test-"));
+  made.push(dir);
+  return dir;
+}
+
 /** A temporary git repo holding `files`, committed on branch main. */
 export function makeRepo(files: Record<string, string> = {}): string {
-  const root = mkdtempSync(join(tmpdir(), "commons-test-"));
-  made.push(root);
+  const root = tempDir();
   sh(root, "git", ["init", "-q", "-b", "main"]);
   write(root, { ".keep": "", ...files });
   commit(root, "base");
