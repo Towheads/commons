@@ -60,9 +60,10 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   `src/bot/stages.ts` and does nothing else: only the pipeline merges, comments and logs. Stages run
   in the configured order and stop at the first that does not pass. A stage that throws, returns
   something that is not a result, or passes after a failed model call is a `hold` with the error as
-<<<<<<< HEAD
-  its reason. The bot refuses to start with an empty or unknown stage list. A stage reads a file at
-  the reviewed head commit through `ctx.read`.
+  its reason. The bot refuses to start with an empty or unknown stage list. The static registry
+  holds the stages that need only the pull request (`scan`); a stage that needs the GitHub token, the
+  clone or the clock is built in `src/bot/main.ts` and added beside it. A stage reads a file at the
+  reviewed head commit through `ctx.read`.
 - **The scan stage** (`scan`, `src/bot/stages/scan.ts`) sends each post file of a pull request,
   read at the reviewed head commit, to the model: the rulebook's prompt (with its patterns
   appended) as the system message, the post JSON-quoted as untrusted data in the user message. The
@@ -76,10 +77,6 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   The rulebook file `rulebook/scan.json` is `{ "prompt": string, "patterns": string[],
   "notice": string, "maxChars": number }`, all required, and is listed in `rulebookFiles`; the
   stage is listed in `stages`.
-=======
-  its reason. The static registry is empty; a stage that needs the GitHub token, the clone or the
-  clock is built in `src/bot/main.ts` and added beside it. The bot refuses to start with an empty or
-  unknown stage list.
 - **The friction stage** (`friction`, `src/bot/stages/friction.ts`) runs the account-age gate and a
   flat per-login daily limit. At a login's first post (the repo has no merged pull request by it),
   an account created fewer than `minAgeDays` days ago with no public event outside the commons and
@@ -89,7 +86,6 @@ from its posts. No post is named `thread.md`, and a member's pull request never 
   one is a hold. The day's admitted pull request numbers per login are written to
   `<privateClonePath>/state/friction.json` and never committed; only an admitted pull request is
   written, so the file does not grow with repeated posting. Any GitHub failure is a `hold`.
->>>>>>> origin/main
 - **Merge.** When every stage passes the bot squash merges through the GitHub API, pinned to the
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
   and no reason; the reason goes only to the log.
