@@ -36,6 +36,12 @@ describe("search", () => {
     expect(r.text).toContain("4: GAMMA ray line");
   });
 
+  test("a wiki page is framed unattributed, a post with its own author", async () => {
+    const r = await call(await setup(), "search", { query: "gamma" });
+    expect(r.text).toContain('file="wiki/topic/topic.md" author="unattributed"');
+    expect(r.text).toContain('file="board/hello/20261107T080000Z-ann.md" author="ann"');
+  });
+
   test("leaves out attachments and the compiled thread.md", async () => {
     const r = await call(await setup(), "search", { query: "gamma" });
     expect(r.text).not.toContain("attachment");
@@ -84,6 +90,11 @@ describe("read_thread", () => {
     expect(framedFiles(r.text)).toEqual(["board/compiled/thread.md"]);
     expect(r.text).toContain("| Compiled gamma text.");
     expect(r.text.split("\n## Notices")[0]).not.toContain("Raw gamma");
+  });
+
+  test("the compiled thread.md is framed with the author unattributed", async () => {
+    const r = await call(await setup(), "read_thread", { thread: "compiled" });
+    expect(r.text).toContain('file="board/compiled/thread.md" author="unattributed"');
   });
 
   test("else its posts in posted order, not path order", async () => {

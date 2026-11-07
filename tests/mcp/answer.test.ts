@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { STALE_LINE } from "../../src/mcp/answer.ts";
@@ -57,6 +57,18 @@ describe("the notices", () => {
     const r = await call(await connect(r0.clone), "recent_introductions");
     expect(notice(r.text)).toContain("The notices could not be read, so none were marked seen.");
     expect(readFileSync(join(r0.clone, STATE_FILE), "utf8")).toBe("not json");
+  });
+
+  test("notices that cannot be marked seen are still listed, and the failure is said", async () => {
+    const r0 = world(FILES);
+    // The state library writes through `state.json.<pid>.tmp`; a directory there fails every write.
+    mkdirSync(join(r0.clone, `${STATE_FILE}.${process.pid}.tmp`), { recursive: true });
+    const r = await call(await connect(r0.clone), "recent_introductions");
+    const tail = notice(r.text);
+    expect(tail).toContain('- kind: new-topic, thread: "hello"');
+    expect(tail).toContain("These could not be marked seen:");
+    expect(tail).toContain('file="state" author="git"');
+    expect(tail).toContain("cannot be written");
   });
 });
 
