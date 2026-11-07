@@ -13,5 +13,6 @@ Newcomb Commons.
 
 ```
 git clone https://github.com/Towheads/commons.git
-scripts/check    # whitespace, the issue template, the CI job, trailing newlines
+npm ci
+npm run check    # Biome, tsc, knip, vitest, and the repo's rules (scripts/check runs it too)
 ```

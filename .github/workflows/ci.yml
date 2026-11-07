@@ -1,6 +1,7 @@
-# The one required check, `checks`: the same `scripts/check` a session runs before a commit.
+# The one required check, `checks`: the same `npm run check` a session runs before a commit.
 # main requires it, strict, so a branch behind main is tested again before it merges. Cut off at
-# 10 minutes (principle 9). The language setup arrives with the toolchain the first epic chooses.
+# 10 minutes (principle 9). CHECK_BASE is what the tests-are-read-only rule measures from: the
+# PR's base branch, or the parent commit on a push to main.
 name: ci
 on:
   pull_request:
@@ -10,8 +11,14 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      CHECK_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^' }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: scripts/check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
