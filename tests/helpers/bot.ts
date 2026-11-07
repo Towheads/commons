@@ -6,6 +6,7 @@ import type { Config } from "../../src/bot/types.ts";
 export function sampleConfig(privateClonePath: string, logPath: string): Config {
   return {
     repo: "Towheads/commons",
+    owner: "travis",
     tokenEnv: "COMMONS_BOT_TOKEN",
     pollSeconds: 60,
     retryHoldMinutes: 60,

@@ -35,6 +35,26 @@ export interface PullSummary {
   author: string;
 }
 
+/** A pull request as the command handlers need it. */
+export interface PullInfo {
+  number: number;
+  author: string;
+  merged: boolean;
+  /** The branch it was merged into. */
+  base: string;
+}
+
+/** A comment on an issue or pull request. */
+export interface IssueComment {
+  id: number;
+  /** The issue or pull request number it is on. */
+  pr: number;
+  author: string;
+  body: string;
+  /** UTC ISO 8601, the time GitHub last updated it. */
+  updated: string;
+}
+
 export interface PullContext extends PullSummary {
   files: readonly PullFile[];
   rulebook: Rulebook;
@@ -75,6 +95,8 @@ export interface ModelConfig {
 
 export interface Config {
   repo: string;
+  /** The GitHub login whose `retract` and `lift` comments count. */
+  owner: string;
   tokenEnv: string;
   pollSeconds: number;
   retryHoldMinutes: number;
