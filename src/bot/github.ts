@@ -1,5 +1,5 @@
-<<<<<<< HEAD
-import { type Json, login, pullSummary, rec, text } from "./github-json.ts";
+import { type BoardGithub, boardApi } from "./github-board.ts";
+import { GithubError, type Json, login, pullSummary, rec, text } from "./github-util.ts";
 import type { IssueComment, PullFile, PullInfo, PullSummary, RepoReader } from "./types.ts";
 
 /** A comment on a pull request. */
@@ -18,14 +18,7 @@ export interface LabelEvent {
   at: string;
 }
 
-export interface Github extends RepoReader {
-=======
-import { type BoardGithub, boardApi } from "./github-board.ts";
-import { GithubError, type Json, rec, text } from "./github-util.ts";
-import type { IssueComment, PullFile, PullInfo, PullSummary, RepoReader } from "./types.ts";
-
 export interface Github extends BoardGithub, RepoReader {
->>>>>>> origin/main
   listOpenPulls(): Promise<PullSummary[]>;
   listFiles(pr: number): Promise<PullFile[]>;
   hasComment(pr: number, marker: string): Promise<boolean>;
@@ -34,7 +27,7 @@ export interface Github extends BoardGithub, RepoReader {
   listComments(pr: number): Promise<Note[]>;
   listEvents(pr: number): Promise<LabelEvent[]>;
   /** The text of a file at a commit. */
-  readFile(path: string, ref: string): Promise<string>;
+  fileText(path: string, ref: string): Promise<string>;
   addLabel(pr: number, name: string): Promise<void>;
   /** A label the pull request does not carry is not an error. */
   removeLabel(pr: number, name: string): Promise<void>;
@@ -50,18 +43,6 @@ export interface Github extends BoardGithub, RepoReader {
   closePull(pr: number): Promise<void>;
 }
 
-<<<<<<< HEAD
-=======
-function pullSummary(p: Json): PullSummary {
-  return {
-    number: Number(p["number"]),
-    head: text(rec(p["head"]), "sha"),
-    title: text(p, "title"),
-    author: text(rec(p["user"]), "login"),
-  };
-}
-
->>>>>>> origin/main
 const PAGE = 100;
 
 /** The GitHub REST calls the bot makes, all under /repos/<repo>. Nothing else is reachable from here. */
@@ -159,7 +140,7 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
         at: text(e, "created_at"),
       }));
     },
-    async readFile(path, ref) {
+    async fileText(path, ref) {
       const enc = path.split("/").map(encodeURIComponent).join("/");
       const got = rec(await request("GET", `/contents/${enc}?ref=${encodeURIComponent(ref)}`));
       if (got["encoding"] !== "base64") throw new Error(`GitHub reply: ${path} is not base64 text`);

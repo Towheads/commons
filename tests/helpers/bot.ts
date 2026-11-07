@@ -91,7 +91,7 @@ export function holdWorld(o: WorldOptions) {
     squashMerge: async () => {},
     listComments: async (n) => o.comments?.[n] ?? [],
     listEvents: async (n) => o.events?.[n] ?? [],
-    readFile: async (path) => text(Number(/(\d+)\.md$/.exec(path)?.[1])),
+    fileText: async (path) => text(Number(/(\d+)\.md$/.exec(path)?.[1])),
     addLabel: async (n, name) => {
       calls.push(`label ${n} ${name}`);
     },

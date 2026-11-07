@@ -44,6 +44,7 @@ function setup(files: { path: string }[]) {
   const deps: HandleDeps = {
     botLogin: "commons-bot",
     clonePath: "/nonexistent-clone",
+    env: { privateClonePath: "/nonexistent-clone", approver: undefined, rows: async () => [] },
     github: {
       listFiles: async () => files,
       hasComment: async () => false,

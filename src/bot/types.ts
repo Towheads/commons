@@ -43,7 +43,7 @@ export interface PullSummary {
 
 /** What a stage may read beyond the pull request: comments, label events, files, the clone, the log. No write handle. */
 export interface StageRead {
-  github: Pick<Github, "listComments" | "listEvents" | "readFile">;
+  github: Pick<Github, "listComments" | "listEvents" | "fileText">;
   privateClonePath: string;
   /** The one GitHub login whose word releases a held first post. */
   approver: string | undefined;

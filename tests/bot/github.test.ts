@@ -98,9 +98,9 @@ describe("the GitHub client's reads and writes for the hold stage", () => {
       { encoding: "none", content: "" },
     ]);
     const g = gh(s.fetchFn);
-    expect(await g.readFile("board/a b/x.md", "abc")).toBe("héllo");
+    expect(await g.fileText("board/a b/x.md", "abc")).toBe("héllo");
     expect(s.urls[0]).toBe(`${API}/contents/board/a%20b/x.md?ref=abc`);
-    await expect(g.readFile("board/x.md", "abc")).rejects.toThrow(/base64/);
+    await expect(g.fileText("board/x.md", "abc")).rejects.toThrow(/base64/);
   });
   test("adds a label, and removes one, tolerating a label the pull request does not carry", async () => {
     const calls: [string, string, string | undefined][] = [];

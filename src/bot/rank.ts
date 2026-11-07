@@ -13,7 +13,7 @@ export async function loadPost(gh: Github, p: PullSummary, warn: World["warn"]):
     const files = await gh.listFiles(p.number);
     const f = files.find((x) => x.path.startsWith("board/") && x.path.endsWith(".md")) ?? files[0];
     if (f === undefined) return { pr: p.number, text: "" };
-    const text = await gh.readFile(f.path, p.head);
+    const text = await gh.fileText(f.path, p.head);
     const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
     const posted =
       head === undefined ? undefined : (parse(head) as { posted?: unknown } | null)?.posted;

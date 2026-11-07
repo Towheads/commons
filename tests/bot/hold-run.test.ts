@@ -92,6 +92,7 @@ describe("the handler runs the stage, the cycle runs the queue", () => {
     const github = { ...w.world.github, listOpenPulls };
     const deps: HandleDeps = {
       github,
+      botLogin: "commons-bot",
       stages: [{ name: "hold", run: onStage }],
       model: w.world.model,
       rulebook: {},
@@ -116,9 +117,9 @@ describe("the handler runs the stage, the cycle runs the queue", () => {
       "github",
       "privateClonePath",
       "rows",
+      "fileText",
       "listComments",
       "listEvents",
-      "readFile",
     ]);
   });
   test("handlePull leaves the queue to the cycle: a first-post hold calls no GitHub list", async () => {

@@ -76,7 +76,7 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
       github: {
         listComments: (n) => gh.listComments(n),
         listEvents: (n) => gh.listEvents(n),
-        readFile: (path, ref) => gh.readFile(path, ref),
+        fileText: (path, ref) => gh.fileText(path, ref),
       },
       ...deps.env,
     };
