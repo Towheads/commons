@@ -4,7 +4,17 @@ import { describe, expect, test } from "vitest";
 import { startBot } from "../../src/bot/main.ts";
 import { stageRegistry } from "../../src/bot/stages.ts";
 import { botDirs, sampleConfig } from "../helpers/bot.ts";
-import { API, chat, comments, files, merges, postComment, pulls } from "../helpers/botrun.ts";
+import {
+  API,
+  baseline,
+  chat,
+  comments,
+  files,
+  merges,
+  postComment,
+  pulls,
+  visible,
+} from "../helpers/botrun.ts";
 import { type Exchange, fixture, replay } from "../helpers/replay.ts";
 
 const POST = "board/hello/20261107T071000Z-ada.md";
@@ -31,8 +41,9 @@ async function runBot(exchanges: Exchange[], over: Record<string, unknown> = {},
       model: { ...cfg.model, name: model },
     }),
   );
-  const { fetchFn, calls } = replay(exchanges);
+  const { fetchFn, calls: all } = replay([...exchanges, ...baseline]);
   await startBot(["--config", path, "--once"], { COMMONS_BOT_TOKEN: "t" }, stageRegistry, fetchFn);
+  const calls = visible(all, exchanges);
   const rows = readFileSync(dirs.logPath, "utf8").trim().split("\n");
   /** The decision rows, without the comment cursor the bot writes on its first pass. */
   const log = rows.map((l) => JSON.parse(l)).filter((l) => l.stage !== "comments");
