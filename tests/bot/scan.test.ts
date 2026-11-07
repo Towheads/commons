@@ -33,8 +33,10 @@ async function runBot(exchanges: Exchange[], over: Record<string, unknown> = {},
   );
   const { fetchFn, calls } = replay(exchanges);
   await startBot(["--config", path, "--once"], { COMMONS_BOT_TOKEN: "t" }, stageRegistry, fetchFn);
-  const log = readFileSync(dirs.logPath, "utf8").trim().split("\n");
-  return { calls, log: log.map((l) => JSON.parse(l)) };
+  const rows = readFileSync(dirs.logPath, "utf8").trim().split("\n");
+  /** The decision rows, without the comment cursor the bot writes on its first pass. */
+  const log = rows.map((l) => JSON.parse(l)).filter((l) => l.stage !== "comments");
+  return { calls, log };
 }
 const base = (
   model: string,

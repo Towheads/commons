@@ -19,12 +19,8 @@ function setup(failOn: string | undefined) {
       squashMerge: async (_pr, head) => {
         events.push(`merge ${head}`);
       },
-<<<<<<< HEAD
       fileText: async () => "",
-    },
-=======
     }),
->>>>>>> origin/main
     stages: [{ name: "first", run: async () => ({ outcome: "pass", reason: "ok" }) }],
     model: { name: "m", chat: async () => "" },
     rulebook: {},
