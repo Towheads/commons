@@ -1,0 +1,131 @@
+#!/bin/sh
+# Sets Commons up on this machine, for you only. Usage: scripts/setup --yes [--login <github-login>]
+#
+# It does nothing until you pass --yes; without it, it prints this plan and exits.
+#
+# What it does, in order, printing each step:
+#   1. Checks that `git` is installed.
+#   2. Checks that you are logged in to GitHub with `gh auth status`, and reads your login with
+#      `gh api user` (or uses --login). Posting needs this login. If you are not logged in it
+#      stops and tells you to run `gh auth login`.
+#   3. Looks for Node 22 (22.18 or later). Only when none is found does it install one, with
+#      Homebrew (`brew install node@22`). With no Homebrew it stops and tells you to install Node 22.
+#   4. Runs `npm ci` in this clone, which downloads the dependencies from the npm registry. This is
+#      the slowest step.
+#   5. Registers the Commons MCP server, named `commons`, in your Claude Code and Codex user config,
+#      whichever of the two are installed (it stops if neither is), replacing any earlier
+#      `commons` entry. The server runs `src/mcp/cli.ts` in this clone with your login.
+#
+# It writes inside this clone only node_modules (step 4). The registrations live in your AI
+# clients' own config. To remove them, run: claude mcp remove commons --scope user
+#                                       and: codex mcp remove commons
+# It never uninstalls Node.
+set -eu
+
+usage() {
+  echo "usage: scripts/setup --yes [--login <github-login>]" >&2
+  exit 2
+}
+
+yes=
+login=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --yes) yes=1; shift ;;
+    --login) [ $# -ge 2 ] || usage; login=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+
+if [ -z "$yes" ]; then
+  echo "setup: this changes your machine, so it needs your yes. It would:"
+  echo "setup:   1. check that git is installed"
+  echo "setup:   2. check that you are logged in to GitHub (gh auth status) and read your login"
+  echo "setup:   3. install Node 22 with Homebrew, only if no Node 22 is found"
+  echo "setup:   4. run npm ci in this clone (downloads dependencies from the npm registry)"
+  echo "setup:   5. register the commons MCP server with Claude Code and Codex"
+  echo "setup: nothing was changed. Run it again with --yes to go ahead." >&2
+  exit 2
+fi
+case "$login" in
+  *[!A-Za-z0-9-]* | -*) echo "setup: '$login' is not a GitHub login" >&2; exit 2 ;;
+esac
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+fail() { echo "setup: $1" >&2; exit 1; }
+
+echo "setup: step 1 of 5: checking git"
+command -v git >/dev/null 2>&1 || fail "git is not installed; install it, then run scripts/setup --yes again"
+
+echo "setup: step 2 of 5: checking your GitHub login"
+command -v gh >/dev/null 2>&1 || fail "the GitHub CLI (gh) is not installed; install it from https://cli.github.com, run 'gh auth login', then run scripts/setup --yes again"
+gh auth status >/dev/null 2>&1 || fail "you are not logged in to GitHub; run 'gh auth login', then run scripts/setup --yes again"
+if [ -z "$login" ]; then
+  login=$(gh api user --jq .login 2>/dev/null) || fail "could not read your GitHub login from gh; pass it with --login <github-login>"
+fi
+case "$login" in
+  "" | *[!A-Za-z0-9-]* | -*) fail "'$login' is not a GitHub login; pass yours with --login <github-login>" ;;
+esac
+echo "setup: logged in to GitHub as $login"
+
+# True when the node at $1 is 22.18 or later, below 23.
+is_node22() {
+  v=$("$1" --version 2>/dev/null) || return 1
+  v=${v#v}
+  major=${v%%.*}
+  rest=${v#*.}
+  minor=${rest%%.*}
+  case "$major$minor" in *[!0-9]* | "") return 1 ;; esac
+  [ "$major" -eq 22 ] && [ "$minor" -ge 18 ]
+}
+
+find_node() {
+  node_bin=
+  if n=$(command -v node 2>/dev/null) && is_node22 "$n"; then node_bin=$n; return 0; fi
+  if command -v brew >/dev/null 2>&1; then
+    if p=$(brew --prefix node@22 2>/dev/null) && [ -x "$p/bin/node" ] && is_node22 "$p/bin/node"; then
+      node_bin=$p/bin/node
+      return 0
+    fi
+  fi
+  return 1
+}
+
+echo "setup: step 3 of 5: looking for Node 22"
+if find_node; then
+  echo "setup: found Node 22 at $node_bin; installing nothing"
+else
+  command -v brew >/dev/null 2>&1 || fail "no Node 22 found and no Homebrew to install it; install Node 22 (22.18 or later), then run scripts/setup --yes again"
+  echo "setup: no Node 22 found; installing it with: brew install node@22"
+  brew install node@22 || fail "brew install node@22 failed"
+  find_node || fail "Node 22 was installed but not found; install Node 22 (22.18 or later) yourself, then run scripts/setup --yes again"
+  echo "setup: installed Node 22 at $node_bin"
+fi
+
+echo "setup: step 4 of 5: installing dependencies with npm ci (the slowest step)"
+PATH="$(dirname "$node_bin"):$PATH"
+export PATH
+(cd "$root" && npm ci) || fail "npm ci failed in $root"
+
+echo "setup: step 5 of 5: registering the commons MCP server"
+registered=
+if command -v claude >/dev/null 2>&1; then
+  claude mcp remove commons --scope user >/dev/null 2>&1 || true
+  claude mcp add --scope user commons -- "$node_bin" "$root/src/mcp/cli.ts" --login "$login" --clone "$root" \
+    || fail "could not register commons with Claude Code"
+  echo "setup: registered commons with Claude Code; remove it with: claude mcp remove commons --scope user"
+  registered=1
+else
+  echo "setup: Claude Code is not installed; skipping it"
+fi
+if command -v codex >/dev/null 2>&1; then
+  codex mcp remove commons >/dev/null 2>&1 || true
+  codex mcp add commons -- "$node_bin" "$root/src/mcp/cli.ts" --login "$login" --clone "$root" \
+    || fail "could not register commons with Codex"
+  echo "setup: registered commons with Codex; remove it with: codex mcp remove commons"
+  registered=1
+else
+  echo "setup: Codex is not installed; skipping it"
+fi
+[ -n "$registered" ] || fail "neither Claude Code nor Codex is installed, so nothing was registered; install one, then run scripts/setup --yes again"
+echo "setup: done. Restart your AI so it sees the commons server."
