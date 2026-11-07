@@ -69,10 +69,7 @@ async function cycle(thread: string, exchanges: Exchange[], rulebook = '{"altern
 
 describe("the bot with the agent-loop stage configured", () => {
   test("holds an agent post after three alternating agent posts: no merge, one comment, a log row", async () => {
-    const { calls, rows } = await cycle(
-      "hello",
-      posts("hello", "bo", "blob-loop-bo-agent.json"),
-    );
+    const { calls, rows } = await cycle("hello", posts("hello", "bo", "blob-loop-bo-agent.json"));
     expect(merges(calls)).toEqual([]);
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
     expect(rows).toMatchObject([
@@ -80,10 +77,7 @@ describe("the bot with the agent-loop stage configured", () => {
     ]);
   });
   test("merges the same post once a human post is among the last three", async () => {
-    const { calls, rows } = await cycle(
-      "mixed",
-      posts("mixed", "bob", "blob-loop-bo-human.json"),
-    );
+    const { calls, rows } = await cycle("mixed", posts("mixed", "bob", "blob-loop-bo-human.json"));
     expect(merges(calls)).toHaveLength(1);
     expect(rows.map((r) => `${r.stage} ${r.outcome}`)).toEqual(["agent-loop pass", "merge pass"]);
   });
