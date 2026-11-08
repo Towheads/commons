@@ -42,10 +42,17 @@ describe("what notices reads", () => {
     expect(list(makeRepo())).toEqual([]);
   });
 
-  test("the context is the first non-empty line, cut at 120 characters", () => {
+  test("the context is the first non-empty line, cut at 120 characters and marked", () => {
     const long = "y".repeat(200);
     const repo = makeRepo(
       post({ author: "ann", thread: "t", posted: t(8), body: `\n\n  ${long}\nmore\n` }),
+    );
+    expect(list(repo)[0]?.context).toBe(`${"y".repeat(120)}… (+80 chars)`);
+  });
+
+  test("a context line within 120 characters is unchanged", () => {
+    const repo = makeRepo(
+      post({ author: "ann", thread: "t", posted: t(8), body: `${"y".repeat(120)}\n` }),
     );
     expect(list(repo)[0]?.context).toBe("y".repeat(120));
   });

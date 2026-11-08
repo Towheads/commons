@@ -31,6 +31,15 @@ describe("parseConfig", () => {
   ])("refuses a config without %s", (key) => {
     expect(() => parseConfig(JSON.stringify(without(key)))).toThrow(/config/);
   });
+  test("reads the optional model.maxInputChars, and leaves it out when unset", () => {
+    const model = { ...base.model, maxInputChars: 20000 };
+    expect(parseConfig(JSON.stringify({ ...base, model })).model.maxInputChars).toBe(20000);
+    expect("maxInputChars" in parseConfig(JSON.stringify(base)).model).toBe(false);
+  });
+  test.each([0, -1, 1.5, "20000", null])("refuses model.maxInputChars %j", (v) => {
+    const model = { ...base.model, maxInputChars: v };
+    expect(() => parseConfig(JSON.stringify({ ...base, model }))).toThrow("model.maxInputChars");
+  });
   test.each(["baseUrl", "name", "timeoutMs"])("refuses a model without %s", (key) => {
     const { [key]: _gone, ...model } = base.model as unknown as Record<string, unknown>;
     expect(() => parseConfig(JSON.stringify({ ...base, model }))).toThrow(`model.${key}`);

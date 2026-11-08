@@ -17,6 +17,8 @@ export interface ChatMessage {
 /** The Studio's model, as a stage sees it. */
 export interface ModelClient {
   readonly name: string;
+  /** The largest request, in characters, the bot sends; unset, only the model server limits it. */
+  readonly maxInputChars?: number;
   chat(messages: ChatMessage[]): Promise<string>;
 }
 
@@ -135,6 +137,8 @@ export interface ModelConfig {
   baseUrl: string;
   name: string;
   timeoutMs: number;
+  /** The largest ranking request in characters; over it the bot makes no call. Optional. */
+  maxInputChars?: number;
 }
 
 export interface Config {

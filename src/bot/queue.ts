@@ -128,7 +128,7 @@ export async function admit(world: World): Promise<void> {
       (p) => state.get(p.number)?.state === "shown" || state.get(p.number)?.state === "waiting",
     );
     const context = await Promise.all(queued.slice(-20).map((p) => loadPost(gh, p, world.warn)));
-    const ranked = await askModel(world.model, batch, context);
+    const ranked = await askModel(world.model, batch, context, world.warn);
     const order: Ranked[] = ranked ?? batch.sort(byPosted).map((p) => ({ pr: p.pr, why: "" }));
     order.forEach((r, i) => {
       const p = fresh.find((x) => x.number === r.pr) as PullSummary;

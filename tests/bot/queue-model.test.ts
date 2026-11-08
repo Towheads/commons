@@ -95,7 +95,20 @@ describe("what the public comment may say", () => {
       "See [this](http://x.io) @travis\nhttps://evil.example/a <b>hi</b> `code` www.x.io  end",
     );
     expect(line).toBe("See this travis bhi/b code end");
-    expect(plainLine("x".repeat(500))).toHaveLength(200);
+  });
+  test.each([
+    ["a reason over 200 characters", "x".repeat(500), `${"x".repeat(200)}… (+300 chars)`],
+    ["a reason of exactly 200 characters", "x".repeat(200), "x".repeat(200)],
+    ["a short reason", "fine", "fine"],
+  ])("%s: the cut says what it cut, an uncut one is unchanged", (_n, reason, want) => {
+    expect(plainLine(reason)).toBe(want);
+  });
+  test("shows a long reason in the comment with its cut marked", async () => {
+    const chat = async () =>
+      JSON.stringify({ ranking: [{ pr: 1, reason: "r".repeat(250), duplicateOf: null }] });
+    const w = holdWorld({ ...flood(1), now: NOW, chat });
+    await admit(w.world);
+    expect(comments(w.calls)[0]).toContain(`Reason: ${"r".repeat(200)}… (+50 chars)`);
   });
   test("names a duplicate only when it is another held post", async () => {
     const chat = async () =>

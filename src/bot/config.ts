@@ -26,6 +26,12 @@ function positive(o: Obj, key: string, at: string): number {
   return v;
 }
 
+function positiveInt(o: Obj, key: string, at: string): number {
+  const v = positive(o, key, at);
+  if (!Number.isInteger(v)) throw new Error(`config: ${at}${key} must be a positive integer`);
+  return v;
+}
+
 function strings(o: Obj, key: string): string[] {
   const v = o[key];
   if (!Array.isArray(v) || !v.every((x) => typeof x === "string" && x !== "")) {
@@ -79,6 +85,9 @@ export function parseConfig(text: string): Config {
       baseUrl: str(m, "baseUrl", "model."),
       name: str(m, "name", "model."),
       timeoutMs: positive(m, "timeoutMs", "model."),
+      ...(m["maxInputChars"] === undefined
+        ? {}
+        : { maxInputChars: positiveInt(m, "maxInputChars", "model.") }),
     },
     ...(approver === undefined ? {} : { approver }),
   };

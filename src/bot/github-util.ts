@@ -1,3 +1,4 @@
+import { cut } from "../cut.ts";
 import type { PullSummary } from "./types.ts";
 
 export class GithubError extends Error {
@@ -6,6 +7,39 @@ export class GithubError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+/**
+ * The message of a failed GitHub call: `what`, then the reply body cut at 200 characters with its
+ * cut marked. The whole body goes to `log`, which is where it is kept.
+ */
+export async function failureMessage(
+  what: string,
+  res: Response,
+  log: (message: string) => void,
+): Promise<string> {
+  const detail = await res.text().catch(() => "");
+  log(`${what}, whole body: ${detail}`);
+  return `${what} ${cut(detail, 200)}`;
+}
+
+const PAGE = 100;
+
+/** Every page of a list endpoint, as objects. */
+export function pager(
+  request: (method: string, path: string) => Promise<unknown>,
+): (path: string) => Promise<Json[]> {
+  return async (path) => {
+    const all: Json[] = [];
+    for (let page = 1; page <= 50; page++) {
+      const sep = path.includes("?") ? "&" : "?";
+      const got = await request("GET", `${path}${sep}per_page=${PAGE}&page=${page}`);
+      if (!Array.isArray(got)) throw new Error(`GitHub reply for ${path}: expected a list`);
+      all.push(...got.map(rec));
+      if (got.length < PAGE) break;
+    }
+    return all;
+  };
 }
 
 export type Json = Record<string, unknown>;
