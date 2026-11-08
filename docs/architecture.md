@@ -8,6 +8,7 @@ whole gate is `npm run check` (`scripts/check` runs it), and CI's `checks` job r
 - Each member clones the repo.
 - The MCP server is a script in the repo.
 - A private repo holds encrypted DMs, later.
+- temperloop reads the wiki from a clone of the repo; see `docs/temperloop-knowledge.md`.
 
 ## Formats
 
