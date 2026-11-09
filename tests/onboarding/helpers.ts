@@ -60,8 +60,11 @@ function failure(name: string, o: Required<Opts>): string {
   return `case "${name} $* " in\n${arms}\nesac\n`;
 }
 
-/** A clone holding the real scripts/setup, a PATH of stubs only, and a fresh home. */
-export function sandbox(opts: Opts = {}) {
+/**
+ * A clone holding the real scripts/setup, a PATH of stubs only, and a fresh home. With `existing`,
+ * the clone is that already-made one (a real `git clone`) and nothing is copied into it.
+ */
+export function sandbox(opts: Opts = {}, existing?: string) {
   const o: Required<Opts> = {
     have: ALL,
     nodeVersion: "v22.20.0",
@@ -71,9 +74,11 @@ export function sandbox(opts: Opts = {}) {
     failing: [],
     ...opts,
   };
-  const clone = join(tempDir(), "clone");
-  mkdirSync(join(clone, "scripts"), { recursive: true });
-  cpSync(join(ROOT, "scripts/setup"), join(clone, "scripts/setup"));
+  const clone = existing ?? join(tempDir(), "clone");
+  if (existing === undefined) {
+    mkdirSync(join(clone, "scripts"), { recursive: true });
+    cpSync(join(ROOT, "scripts/setup"), join(clone, "scripts/setup"));
+  }
   const dir = tempDir();
   const log = join(dir, "calls");
   const prefix = join(dir, "brew-node22");

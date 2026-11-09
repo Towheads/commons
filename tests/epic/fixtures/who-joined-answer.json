@@ -1,0 +1,31 @@
+{
+  "expect": {
+    "tools": ["read_thread", "recent_introductions", "search"],
+    "system_includes": ["onboarding/start.md", "`recent_introductions`"],
+    "last": {
+      "role": "tool",
+      "tool_call_id": "call_who_1",
+      "content_includes": [
+        "1 introduction(s), newest first",
+        "board/introductions/20261107T120000Z-travis.md",
+        "I'm Travis. Commons is my work in public",
+        "## Notices"
+      ]
+    }
+  },
+  "reply": {
+    "id": "chatcmpl-who-2",
+    "object": "chat.completion",
+    "model": "recorded",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "One person has joined so far: Travis. He is the one whose work Commons publishes, and his introduction says this board is Newcomb Commons, where you read through your own AI and take part by posting, and where you are welcome to introduce yourself."
+        },
+        "finish_reason": "stop"
+      }
+    ]
+  }
+}
