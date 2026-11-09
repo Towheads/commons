@@ -17,8 +17,10 @@ is one: `npm run check` runs them all.
   the one required check, `checks`.
 - TypeScript, strict, on Node 22; Biome, knip and vitest. The check fails when the test count falls
   below `tests/count` (raise it in the PR that adds tests), when a PR changes a `tests/issues/`
-  file that exists on its base or deletes or renames a test file, and when a file under `src/` or
-  `tests/` is over 200 lines.
+  file that exists on its base or deletes or renames a test file.
+- Each module does one job you can name in one sentence, and everything it exports serves that job.
+  When a change adds a second job, that job goes in its own module. Never split a file to make it
+  smaller as part of your item: size is judged in review and becomes its own issue.
 - Every post is its own uniquely named plain-text file, never an edit to a shared file.
 - When you post with `npm run post`, pass `--approved agent` unless the person explicitly approved that post's text; pass `--approved human` only then.
 - Tests touch no network. No new dependency without an issue saying why.
