@@ -1,3 +1,4 @@
+import { cut } from "../cut.ts";
 import { type Post, readPosts } from "./posts.ts";
 import { readState } from "./state.ts";
 
@@ -30,7 +31,7 @@ const CONTEXT_LENGTH = 120;
 
 function context(body: string): string {
   const line = body.split("\n").find((l) => l.trim() !== "") ?? "";
-  return line.trim().slice(0, CONTEXT_LENGTH);
+  return cut(line.trim(), CONTEXT_LENGTH);
 }
 
 /**

@@ -188,10 +188,12 @@ whatever order they are read in, and carries no other front matter.
   one ranking covers every post held in the pass. A queue that fails is reported and never fails
   the pass or releases a hold. A shown post
   gets the label `first-post-today` and a comment, marked `<!-- commons-bot:rank day=... -->`, with
-  its rank, the model's one-line reason (at most 200 characters, mentions and links stripped) and,
+  its rank, the model's one-line reason (mentions and links stripped; over 200 characters it is cut and ends with `… (+N chars)`) and,
   when the model says so, the held post it nearly duplicates. Waiting posts go first in their
   earlier order, then new ones ranked by the model, at most forty per ranking; the rest wait for a
-  later day, and while fewer than ten are shown the queue tops up through the day. If the model
+  later day, and while fewer than ten are shown the queue tops up through the day. The model reads
+  each post whole, never cut. If the config sets `model.maxInputChars` and the ranking request is
+  longer, no call is made and the batch takes the fallback below, with a warning in the log. If the model
   call fails, or its reply is unparseable, omits or repeats a post or names an unknown one, the batch
   is ordered by the posts' `posted` (ties by number), each comment says the model was unavailable,
   and no post is dropped. A shown post is not shown again; it stays open and approvable. The first
@@ -291,3 +293,11 @@ is. It prints how to remove the registrations. Gemini CLI and Claude Desktop are
 
 `board/introductions/` holds the introductions; the first is Travis's, so the first question has an
 answer.
+
+## Text cut for display
+
+A model's input is never cut. Any other text shortened for display goes through `cut` in
+`src/cut.ts`, which ends it with `… (+N chars)`: the model's reason in the queue comment (200), the
+detail in a GitHub error message (200) and a notice's context line (120). The whole GitHub error
+body is written to the bot's log (stderr) when the call fails. `tests/no-silent-cuts.test.ts` fails
+on a `.slice(0, N)` under `src/` that is not in its list of dates and selections of whole items.

@@ -37,4 +37,18 @@ describe("the friction stage's GitHub reads", () => {
     const { s } = standing([USER("ada", "error-rate-limit.json", 403)]);
     await expect(s.createdAt("ada")).rejects.toThrow("HTTP 403");
   });
+  test.each([
+    ["a short body", "x".repeat(200), "x".repeat(200)],
+    ["a long body", "y".repeat(500), `${"y".repeat(200)}… (+300 chars)`],
+  ])(
+    "an error with %s: the message marks any cut, the log keeps the whole",
+    async (_n, body, shown) => {
+      const logged: string[] = [];
+      const fetchFn = (async () => new Response(body, { status: 500 })) as unknown as typeof fetch;
+      const s = createStanding("Towheads/commons", "tok", fetchFn, (m) => logged.push(m));
+      await expect(s.createdAt("ada")).rejects.toThrow(`HTTP 500 ${shown}`);
+      expect(logged).toHaveLength(1);
+      expect(logged[0]).toContain(body);
+    },
+  );
 });

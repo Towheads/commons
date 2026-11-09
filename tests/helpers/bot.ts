@@ -59,6 +59,10 @@ export interface WorldOptions {
   /** The model's replies, in order; a function throws or returns by call. */
   chat?: (messages: ChatMessage[]) => Promise<string>;
   approved?: string[];
+  /** The text after the front matter of a post; default `body of <n>`. */
+  body?: (n: number) => string;
+  /** The model's `maxInputChars`. */
+  maxInputChars?: number;
 }
 
 /** An in-memory GitHub, log and private clone for the hold stage and the queue: no network. */
@@ -78,7 +82,7 @@ export function holdWorld(o: WorldOptions) {
   }));
   const text = (n: number) => {
     const posted = o.pulls.find((p) => p.number === n)?.posted;
-    return `---\nauthor: x\nposted: ${posted}\n---\nbody of ${n}`;
+    return `---\nauthor: x\nposted: ${posted}\n---\n${o.body?.(n) ?? `body of ${n}`}`;
   };
   const github: Github = stubGithub({
     listOpenPulls: async () => pulls,
@@ -101,6 +105,7 @@ export function holdWorld(o: WorldOptions) {
   });
   const model: ModelClient = {
     name: "qwen",
+    ...(o.maxInputChars === undefined ? {} : { maxInputChars: o.maxInputChars }),
     chat: (m) => (o.chat ?? (async () => "{}"))(m),
   };
   const world: World = {

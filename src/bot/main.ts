@@ -31,22 +31,28 @@ export async function startBot(
     throw new Error(`config: the environment variable ${config.tokenEnv} holds no token`);
   }
   const now = () => new Date();
+  const warn = (message: string) => console.error(`bot: ${message}`);
   // Stages that need services are built here, from the config and the token, and sit beside the
   // static registry; the stage interface itself stays as it is.
   const friction = createFrictionStage({
     clone: config.privateClonePath,
-    standing: createStanding(config.repo, token, fetchFn),
+    standing: createStanding(config.repo, token, fetchFn, warn),
     now,
   });
   const stages = resolveStages(config.stages, { ...registry, friction });
   const deps = {
     config,
-    github: createGithub(config.repo, token, fetchFn),
+    github: createGithub(config.repo, token, fetchFn, warn),
     stages,
-    model: createModelClient(config.model, fetchFn),
+    model: {
+      ...createModelClient(config.model, fetchFn),
+      ...(config.model.maxInputChars === undefined
+        ? {}
+        : { maxInputChars: config.model.maxInputChars }),
+    },
     appendRow: (row: Parameters<typeof appendRow>[1]) => appendRow(config.logPath, row),
     now,
-    warn: (message: string) => console.error(`bot: ${message}`),
+    warn,
   };
   if (values.once) await runCycle(deps);
   else

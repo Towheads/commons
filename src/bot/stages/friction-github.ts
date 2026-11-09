@@ -1,3 +1,5 @@
+import { failureMessage } from "../github-util.ts";
+
 type Json = Record<string, unknown>;
 
 /** What the friction stage asks GitHub about a login: read-only, public data. */
@@ -21,7 +23,12 @@ function rec(v: unknown, what: string): Json {
   return v as Json;
 }
 
-export function createStanding(repo: string, token: string, fetchFn: typeof fetch): Standing {
+export function createStanding(
+  repo: string,
+  token: string,
+  fetchFn: typeof fetch,
+  log: (message: string) => void = () => {},
+): Standing {
   async function get(path: string): Promise<unknown> {
     const res = await fetchFn(`https://api.github.com${path}`, {
       method: "GET",
@@ -33,8 +40,7 @@ export function createStanding(repo: string, token: string, fetchFn: typeof fetc
       },
     });
     if (!res.ok) {
-      const detail = (await res.text().catch(() => "")).slice(0, 200);
-      throw new Error(`GitHub GET ${path}: HTTP ${res.status} ${detail}`);
+      throw new Error(await failureMessage(`GitHub GET ${path}: HTTP ${res.status}`, res, log));
     }
     return res.json();
   }

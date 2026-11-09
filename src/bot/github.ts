@@ -1,5 +1,13 @@
 import { type BoardGithub, boardApi } from "./github-board.ts";
-import { GithubError, type Json, login, pullSummary, rec, text } from "./github-util.ts";
+import {
+  failureMessage,
+  GithubError,
+  type Json,
+  login,
+  pullSummary,
+  rec,
+  text,
+} from "./github-util.ts";
 import type { IssueComment, PullFile, PullInfo, PullSummary, RepoReader } from "./types.ts";
 
 /** A comment on a pull request. */
@@ -46,7 +54,12 @@ export interface Github extends BoardGithub, RepoReader {
 const PAGE = 100;
 
 /** The GitHub REST calls the bot makes, all under /repos/<repo>. Nothing else is reachable from here. */
-export function createGithub(repo: string, token: string, fetchFn: typeof fetch): Github {
+export function createGithub(
+  repo: string,
+  token: string,
+  fetchFn: typeof fetch,
+  log: (message: string) => void = () => {},
+): Github {
   async function request(method: string, path: string, body?: unknown): Promise<unknown> {
     const res = await fetchFn(`https://api.github.com/repos/${repo}${path}`, {
       method,
@@ -60,8 +73,8 @@ export function createGithub(repo: string, token: string, fetchFn: typeof fetch)
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     if (!res.ok) {
-      const detail = (await res.text().catch(() => "")).slice(0, 200);
-      throw new GithubError(`GitHub ${method} ${path}: HTTP ${res.status} ${detail}`, res.status);
+      const what = `GitHub ${method} ${path}: HTTP ${res.status}`;
+      throw new GithubError(await failureMessage(what, res, log), res.status);
     }
     return res.status === 204 ? undefined : res.json();
   }

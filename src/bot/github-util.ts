@@ -1,3 +1,4 @@
+import { cut } from "../cut.ts";
 import type { PullSummary } from "./types.ts";
 
 export class GithubError extends Error {
@@ -6,6 +7,20 @@ export class GithubError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+/**
+ * The message of a failed GitHub call: `what`, then the reply body cut at 200 characters with its
+ * cut marked. The whole body goes to `log`, which is where it is kept.
+ */
+export async function failureMessage(
+  what: string,
+  res: Response,
+  log: (message: string) => void,
+): Promise<string> {
+  const detail = await res.text().catch(() => "");
+  log(`${what}, whole body: ${detail}`);
+  return `${what} ${cut(detail, 200)}`;
 }
 
 export type Json = Record<string, unknown>;
