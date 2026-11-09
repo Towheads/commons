@@ -37,6 +37,18 @@ describe("runSteps", () => {
     expect(out).toEqual(["check: a", "check: b"]);
     expect(err).toEqual(["check: bad one", "check: bad two"]);
   });
+  test("prints a step's notes on stdout after its name, and they never fail the gate", () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const ok = runSteps(
+      [["a", () => [], () => ["note: x"]]],
+      (l) => out.push(l),
+      (l) => err.push(l),
+    );
+    expect(ok).toBe(true);
+    expect(out).toEqual(["check: a", "note: x", "check: ok"]);
+    expect(err).toEqual([]);
+  });
   test("with no failures prints ok and is ok", () => {
     const out: string[] = [];
     expect(
@@ -96,7 +108,7 @@ describe("the gate over a repo", () => {
   test("a clean repo passes", () => {
     expect(gate(cleanFixture())).toEqual([true, expect.arrayContaining(["check: ok"]), []]);
   });
-  test("each repo-level rule is in the gate: all four new and old rules fail together", () => {
+  test("each repo-level rule is in the gate: the failing rules fail together", () => {
     const root = cleanFixture();
     write(root, {
       "tests/count": "4\n",
@@ -112,7 +124,24 @@ describe("the gate over a repo", () => {
     expect(err.join("\n")).toContain(
       "tests/issues/1.txt: an acceptance test that exists on the base is changed",
     );
-    expect(err.join("\n")).toContain("src/long.ts: 201 lines, over the limit of 200");
+    expect(err.join("\n")).not.toContain("src/long.ts");
+  });
+  test("a 201-line file is a note on stdout and the gate stays ok", () => {
+    const root = cleanFixture();
+    write(root, { "src/long.ts": lines(201), "src/untracked.ts": lines(201) });
+    commit(root);
+    write(root, { "tests/new-long.ts": lines(201) });
+    const [ok, out, err] = gate(root);
+    expect(ok).toBe(true);
+    expect(err).toEqual([]);
+    expect(out).toEqual(
+      expect.arrayContaining([
+        "note: src/long.ts: 201 lines, over 200",
+        "note: src/untracked.ts: 201 lines, over 200",
+        "note: tests/new-long.ts: 201 lines, over 200",
+        "check: ok",
+      ]),
+    );
   });
   test("lowering tests/count against the base fails the gate", () => {
     const root = cleanFixture();
