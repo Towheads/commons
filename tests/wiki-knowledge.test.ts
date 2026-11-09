@@ -23,11 +23,11 @@ describe("the Commons wiki a clone carries", () => {
       [PAGE]: readFileSync(PAGE, "utf8"),
     };
     const r = await call(await connect(world(files).clone), "search", {
-      query: "historical questions",
+      query: "fetching before it reads",
     });
     expect(r.isError).toBe(false);
     expect(r.text).toContain(`<<<COMMONS-UNTRUSTED-BEGIN file="${PAGE}" author="unattributed"`);
-    expect(r.text).toContain("Travis answers historical questions from the clone");
+    expect(r.text).toContain("reads the same wiki from a clone of the repo, fetching before it reads");
   });
 });
 
