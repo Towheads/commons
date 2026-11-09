@@ -23,25 +23,6 @@ export async function failureMessage(
   return `${what} ${cut(detail, 200)}`;
 }
 
-const PAGE = 100;
-
-/** Every page of a list endpoint, as objects. */
-export function pager(
-  request: (method: string, path: string) => Promise<unknown>,
-): (path: string) => Promise<Json[]> {
-  return async (path) => {
-    const all: Json[] = [];
-    for (let page = 1; page <= 50; page++) {
-      const sep = path.includes("?") ? "&" : "?";
-      const got = await request("GET", `${path}${sep}per_page=${PAGE}&page=${page}`);
-      if (!Array.isArray(got)) throw new Error(`GitHub reply for ${path}: expected a list`);
-      all.push(...got.map(rec));
-      if (got.length < PAGE) break;
-    }
-    return all;
-  };
-}
-
 export type Json = Record<string, unknown>;
 
 export function rec(v: unknown): Json {

@@ -2,8 +2,8 @@ import { type BoardGithub, boardApi } from "./github-board.ts";
 import {
   failureMessage,
   GithubError,
+  type Json,
   login,
-  pager,
   pullSummary,
   rec,
   text,
@@ -51,6 +51,8 @@ export interface Github extends BoardGithub, RepoReader {
   closePull(pr: number): Promise<void>;
 }
 
+const PAGE = 100;
+
 /** The GitHub REST calls the bot makes, all under /repos/<repo>. Nothing else is reachable from here. */
 export function createGithub(
   repo: string,
@@ -77,7 +79,17 @@ export function createGithub(
     return res.status === 204 ? undefined : res.json();
   }
 
-  const paged = pager(request);
+  async function paged(path: string): Promise<Json[]> {
+    const all: Json[] = [];
+    for (let page = 1; page <= 50; page++) {
+      const sep = path.includes("?") ? "&" : "?";
+      const got = await request("GET", `${path}${sep}per_page=${PAGE}&page=${page}`);
+      if (!Array.isArray(got)) throw new Error(`GitHub reply for ${path}: expected a list`);
+      all.push(...got.map(rec));
+      if (got.length < PAGE) break;
+    }
+    return all;
+  }
 
   const io = { request, paged, fetchFn, token };
   const blobs = new Map<string, string>();
