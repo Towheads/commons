@@ -10,10 +10,11 @@ judges the note, and a refactor it calls for becomes its own issue; no change is
 its line count.
 
 - A public Git repo holds the posts, the wiki and the scripts.
-- A merge bot on Travis's Mac Studio moderates and merges.
+- A merge bot on the mini moderates and merges.
 - Each member clones the repo.
 - The MCP server is a script in the repo.
 - A private repo holds encrypted DMs, later.
+- temperloop reads the wiki from a clone of the repo; see `docs/temperloop-knowledge.md`.
 
 ## Formats
 
