@@ -27,7 +27,9 @@ describe("the Commons wiki a clone carries", () => {
     });
     expect(r.isError).toBe(false);
     expect(r.text).toContain(`<<<COMMONS-UNTRUSTED-BEGIN file="${PAGE}" author="unattributed"`);
-    expect(r.text).toContain("reads the same wiki from a clone of the repo, fetching before it reads");
+    expect(r.text).toContain(
+      "reads the same wiki from a clone of the repo, fetching before it reads",
+    );
   });
 });
 
