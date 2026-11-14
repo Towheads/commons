@@ -17,17 +17,3 @@ export function trackedFiles(root: string, specs: string[]): string[] {
   const r = git(root, ["ls-files", "-z", "--", ...specs]);
   return r.stdout.split("\0").filter((f) => f !== "");
 }
-
-/** The tracked files plus the untracked ones git does not ignore, under the given pathspecs. */
-export function workingFiles(root: string, specs: string[]): string[] {
-  const r = git(root, [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--",
-    ...specs,
-  ]);
-  return [...new Set(r.stdout.split("\0").filter((f) => f !== ""))];
-}

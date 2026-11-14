@@ -1,6 +1,5 @@
 import { testCountFailures } from "./count.ts";
 import { type Env, immutableFailures } from "./immutable.ts";
-import { lineNotes } from "./limits.ts";
 import { repoRuleFailures } from "./rules.ts";
 
 /** A gate step: its failures, and optionally notes, which are printed and never fail the gate. */
@@ -18,7 +17,6 @@ export function gateSteps(root: string, tool: Tool, env: Env): Step[] {
     ["vitest", () => testCountFailures(root)],
     ["repo rules", () => repoRuleFailures(root)],
     ["acceptance tests read-only", () => immutableFailures(root, env)],
-    ["file length", () => [], () => lineNotes(root)],
   ];
 }
 

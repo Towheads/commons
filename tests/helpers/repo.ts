@@ -43,8 +43,3 @@ export function makeRepo(files: Record<string, string> = {}): string {
 export function cleanup(): void {
   for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
 }
-
-/** Text of `n` newline-terminated lines. */
-export function lines(n: number): string {
-  return "x\n".repeat(n);
-}

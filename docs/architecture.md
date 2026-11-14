@@ -3,12 +3,6 @@
 What is settled. The toolchain is TypeScript, strict, on Node 22, with Biome, knip and vitest; the
 whole gate is `npm run check` (`scripts/check` runs it), and CI's `checks` job runs the same steps.
 
-File length is a note, not a gate. `npm run check` prints `note: <file>: <n> lines, over 200` on
-stdout for each file under `src/` or `tests/` over 200 lines, whether tracked or new and not
-git-ignored (`src/check/limits.ts`), and still exits 0: a note never fails the check. A reviewer
-judges the note, and a refactor it calls for becomes its own issue; no change is refused or split for
-its line count.
-
 - A public Git repo holds the posts, the wiki and the scripts.
 - A merge bot on the mini moderates and merges.
 - Each member clones the repo.

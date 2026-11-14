@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { ROUTING_LINES } from "../../src/check/entry.ts";
 import { gateSteps, runSteps, type Tool } from "../../src/check/gate.ts";
 import { fixtureProject } from "../helpers/fixture.ts";
-import { cleanup, commit, lines, sh, write } from "../helpers/repo.ts";
+import { cleanup, commit, sh, write } from "../helpers/repo.ts";
 
 afterEach(cleanup);
 
@@ -77,7 +77,6 @@ describe("gateSteps is what npm run check runs", () => {
       "vitest",
       "repo rules",
       "acceptance tests read-only",
-      "file length",
     ]);
     expect(calls).toEqual(["biome check", "tsc --noEmit", "knip"]);
   });
@@ -113,7 +112,6 @@ describe("the gate over a repo", () => {
     write(root, {
       "tests/count": "4\n",
       "tests/issues/1.txt": "changed\n",
-      "src/long.ts": lines(201),
       "docs/a.md": "no newline",
     });
     commit(root);
@@ -123,24 +121,6 @@ describe("the gate over a repo", () => {
     expect(err.join("\n")).toContain("docs/a.md: does not end with a newline");
     expect(err.join("\n")).toContain(
       "tests/issues/1.txt: an acceptance test that exists on the base is changed",
-    );
-    expect(err.join("\n")).not.toContain("src/long.ts");
-  });
-  test("a 201-line file is a note on stdout and the gate stays ok", () => {
-    const root = cleanFixture();
-    write(root, { "src/long.ts": lines(201), "src/untracked.ts": lines(201) });
-    commit(root);
-    write(root, { "tests/new-long.ts": lines(201) });
-    const [ok, out, err] = gate(root);
-    expect(ok).toBe(true);
-    expect(err).toEqual([]);
-    expect(out).toEqual(
-      expect.arrayContaining([
-        "note: src/long.ts: 201 lines, over 200",
-        "note: src/untracked.ts: 201 lines, over 200",
-        "note: tests/new-long.ts: 201 lines, over 200",
-        "check: ok",
-      ]),
     );
   });
   test("lowering tests/count against the base fails the gate", () => {
