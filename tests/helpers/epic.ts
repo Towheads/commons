@@ -5,7 +5,7 @@ import { stageRegistry } from "../../src/bot/stages.ts";
 import { botDirs, sampleConfig } from "./bot.ts";
 import { API, baseline, comments, files, pulls } from "./botrun.ts";
 import { SEARCH, USER } from "./friction.ts";
-import { type Call, type Exchange, fixture, replay } from "./replay.ts";
+import { type Call, type Exchange, fixture, type ReplayOptions, replay } from "./replay.ts";
 
 const MODEL_URL = "http://studio.tailnet:1234/v1/chat/completions";
 
@@ -13,8 +13,8 @@ const MODEL_URL = "http://studio.tailnet:1234/v1/chat/completions";
  * The recorded GitHub double plus a recorded model endpoint that serves its replies in call order
  * (the scan verdict, then the queue ranking, at one address). A call nobody recorded throws.
  */
-export function recorded(github: Exchange[], modelReplies: string[]) {
-  const gh = replay(github);
+export function recorded(github: Exchange[], modelReplies: string[], options: ReplayOptions = {}) {
+  const gh = replay(github, options);
   const model: Call[] = [];
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
