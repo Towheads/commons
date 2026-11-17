@@ -101,7 +101,7 @@ describe("Epic 1, end to end, with no network", () => {
   });
 
   test("a call nobody recorded fails loudly", async () => {
-    const w = recorded([], []);
+    const w = recorded([], [], { allowMisses: true });
     await expect(w.fetchFn("http://studio.tailnet:1234/v1/chat/completions")).rejects.toThrow(
       "no recorded model reply",
     );

@@ -1,6 +1,18 @@
 import { describe, expect, test } from "vitest";
 import { type CycleDeps, runCycle, watch } from "../../src/bot/watch.ts";
 import { botDirs, sampleConfig } from "../helpers/bot.ts";
+import { stubGithub } from "../helpers/github.ts";
+
+/** The most times a test's loop may ask whether to stop: a pass that never counts ends it with a failure, not a timeout. */
+const MOST_STOP_CHECKS = 50;
+
+/** A model the poll tests never reach: a call fails the pass loudly. */
+const noModel: CycleDeps["model"] = {
+  name: "none",
+  chat: async () => {
+    throw new Error("model was not stubbed");
+  },
+};
 
 /** A watcher whose GitHub fails on its first pass and is empty after; `stop` flips after `passes`. */
 function setup(passes: number, pollSeconds = 60) {
@@ -8,8 +20,9 @@ function setup(passes: number, pollSeconds = 60) {
   const state = { passes: 0, sleeps: [] as number[], warnings: [] as string[] };
   const deps = {
     config: { ...sampleConfig(dirs.clone, dirs.logPath), pollSeconds },
-    github: {
+    github: stubGithub({
       login: async () => "commons-bot",
+      listCommentsSince: async () => [],
       mainHead: async () => "c0ffee",
       tree: async () => [],
       async listOpenPulls() {
@@ -17,15 +30,19 @@ function setup(passes: number, pollSeconds = 60) {
         if (state.passes === 1) throw new Error("GitHub is down");
         return [];
       },
-    },
+    }),
+    stages: [],
+    model: noModel,
     appendRow: async () => {},
     warn: (m: string) => state.warnings.push(m),
     now: () => new Date(),
-  } as unknown as CycleDeps;
+  } satisfies CycleDeps;
   const sleep = async (ms: number) => {
     state.sleeps.push(ms);
   };
-  return { deps, sleep, state, stop: () => state.passes >= passes };
+  let asked = 0;
+  const stop = () => state.passes >= passes || ++asked > MOST_STOP_CHECKS;
+  return { deps, sleep, state, stop };
 }
 
 describe("watch, the polling loop", () => {
@@ -56,7 +73,7 @@ describe("runCycle when the derive pass fails", () => {
     const warnings: string[] = [];
     const deps = {
       config: sampleConfig(dirs.clone, dirs.logPath),
-      github: {
+      github: stubGithub({
         login: async () => "commons-bot",
         listCommentsSince: async () => [],
         mainHead: async () => {
@@ -67,11 +84,13 @@ describe("runCycle when the derive pass fails", () => {
           listed.push("listOpenPulls");
           return [{ number: 9, head: "abc123", title: "t", author: "someone", draft: false }];
         },
-      },
+      }),
+      stages: [],
+      model: noModel,
       appendRow: async () => {},
       warn: (m: string) => warnings.push(m),
       now: () => new Date(),
-    } as unknown as CycleDeps;
+    } satisfies CycleDeps;
     const handled = await runCycle(deps);
     expect(listed).toEqual(["listOpenPulls"]);
     expect(warnings[0]).toBe("derive failed: main unreadable");

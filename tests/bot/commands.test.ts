@@ -53,6 +53,14 @@ describe("the comment cursor", () => {
   });
 });
 
+/** The comment listing the pass reads, answered with a server error. */
+const listingFails = inline(
+  "GET",
+  "/issues/comments?since=2026-11-07T10:00:00Z&per_page=100&page=1",
+  500,
+  {},
+);
+
 describe("a handler that throws", () => {
   const gone = inline("GET", "/pulls/5", 404, {});
   test.each([
@@ -75,7 +83,7 @@ describe("a handler that throws", () => {
     },
   );
   test("a comment listing that fails leaves the cursor where it was", async () => {
-    const r = await commandRun([noPulls]);
+    const r = await commandRun([listingFails, noPulls]);
     expect(r.rows).toEqual([]);
   });
 });
@@ -84,7 +92,12 @@ describe("a comment pass that fails", () => {
   test("is reported, and the open pull requests are still decided", async () => {
     const warn = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      const r = await commandRun([pulls("pulls.json"), files(7, "files-board.json"), merge(7)]);
+      const r = await commandRun([
+        listingFails,
+        pulls("pulls.json"),
+        files(7, "files-board.json"),
+        merge(7),
+      ]);
       expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^bot: comments not handled: /));
       expect(merges(r.calls)).toHaveLength(1);
       expect(r.rows.map((l) => l.stage)).toEqual(["first", "second", "merge"]);

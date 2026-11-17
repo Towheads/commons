@@ -17,6 +17,7 @@ const ok = [
   pullInfo(5, "ada", true),
   files(5, "files-board.json"),
   rv.head,
+  rv.tree,
   rv.branch,
   rv.file(POST),
   rv.delete(POST),

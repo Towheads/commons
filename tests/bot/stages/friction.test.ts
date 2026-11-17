@@ -6,14 +6,14 @@ import { createFrictionStage } from "../../../src/bot/stages/friction.ts";
 import { createStanding } from "../../../src/bot/stages/friction-github.ts";
 import type { PullContext } from "../../../src/bot/types.ts";
 import { EVENTS, SEARCH, USER } from "../../helpers/friction.ts";
-import { type Exchange, replay } from "../../helpers/replay.ts";
+import { type Exchange, type ReplayOptions, replay } from "../../helpers/replay.ts";
 
 const RULES = { minAgeDays: 30, newPostsPerDay: 2, approvedPostsPerDay: 4 };
 let clock = new Date("2026-11-07T12:00:00Z");
 
-function setup(ex: Exchange[], rules: unknown = RULES) {
+function setup(ex: Exchange[], rules: unknown = RULES, options: ReplayOptions = {}) {
   const clone = mkdtempSync(join(tmpdir(), "friction-"));
-  const { fetchFn, calls } = replay(ex);
+  const { fetchFn, calls } = replay(ex, options);
   const stage = createFrictionStage({
     clone,
     standing: createStanding("Towheads/commons", "tok", fetchFn),
@@ -126,7 +126,8 @@ describe("a GitHub failure is a hold, never a pass", () => {
       "no recorded exchange",
     ],
   ])("when %s", async (_n, ex, error) => {
-    const t = setup(ex);
+    // The one row that names no recording means it: an events lookup nobody recorded.
+    const t = setup(ex, RULES, { allowMisses: error === "no recorded exchange" });
     const r = await t.stage(t.ctx(7));
     expect(r.outcome).toBe("hold");
     expect(r.reason).toContain("github error");

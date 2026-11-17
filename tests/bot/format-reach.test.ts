@@ -6,7 +6,6 @@ import { stageRegistry } from "../../src/bot/stages.ts";
 import { botDirs, sampleConfig } from "../helpers/bot.ts";
 import {
   API,
-  baseline,
   comments,
   files,
   merge,
@@ -14,6 +13,7 @@ import {
   postComment,
   pulls,
   visible,
+  withBaseline,
 } from "../helpers/botrun.ts";
 import { type Exchange, replay } from "../helpers/replay.ts";
 
@@ -36,7 +36,7 @@ async function launch(exchanges: Exchange[], rulebook = { "format.json": '{"owne
     rulebookFiles: ["format.json"],
   };
   writeFileSync(cfg, JSON.stringify(config));
-  const { fetchFn, calls: all } = replay([...exchanges, ...baseline]);
+  const { fetchFn, calls: all } = replay(withBaseline(exchanges));
   const env = { COMMONS_BOT_TOKEN: "t" };
   const error = await startBot(["--config", cfg, "--once"], env, stageRegistry, fetchFn).then(
     () => undefined,

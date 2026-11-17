@@ -81,6 +81,8 @@ describe("startBot passes the config to the clients it builds", () => {
         files(7, "files-board.json"),
         { ...SEARCH("ada", ""), status: 500, json: body },
         { ...USER("ada", ""), status: 500, json: body },
+        comments(7, "comments-empty.json"),
+        postComment(7),
       ],
       hold,
       botDirs({ "friction.json": '{"minAgeDays":30,"newPostsPerDay":2,"approvedPostsPerDay":4}' }),

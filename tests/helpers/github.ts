@@ -36,7 +36,11 @@ export function stubGithub(overrides: Partial<Github>): Github {
     "removeLabel",
     "blob",
     "mainBoard",
-  ] as const;
+  ] as const satisfies readonly (keyof Github)[];
+  /** A method added to `Github` and missing from `names` fails the typecheck here. */
+  const complete: [Exclude<keyof Github, (typeof names)[number]>] extends [never] ? true : never =
+    true;
+  void complete;
   const all = Object.fromEntries(names.map((n) => [n, unstubbed(n)])) as unknown as Github;
   return { ...all, ...overrides };
 }
