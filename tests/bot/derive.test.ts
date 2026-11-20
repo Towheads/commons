@@ -1,9 +1,22 @@
-import { readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { describe, expect, test } from "vitest";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { derive } from "../../src/bot/derive.ts";
 import { compileThread } from "../../src/bot/thread.ts";
 import { fakeGithub, post, postPath } from "../helpers/derive.ts";
+
+// While a test sets a root, derive's tmpdir() is that folder: other files' folders cannot reach it.
+const temp = vi.hoisted(() => ({ root: undefined as string | undefined, asked: 0, real: "" }));
+vi.mock("node:os", async (original) => {
+  const os = await original<typeof import("node:os")>();
+  temp.real = os.tmpdir();
+  const tmpdir = () => {
+    if (temp.root === undefined) return os.tmpdir();
+    temp.asked += 1;
+    return temp.root;
+  };
+  return { ...os, default: { ...os, tmpdir }, tmpdir };
+});
 
 const P1 = postPath("ada", "2026-11-07T07:10:00Z");
 const P2 = postPath("bo", "2026-11-07T08:00:00Z");
@@ -16,7 +29,6 @@ const compiled = compileThread("hello", [
   { path: P1, text: files[P1] ?? "" },
   { path: P2, text: files[P2] ?? "" },
 ]);
-const scratch = () => readdirSync(tmpdir()).filter((n) => n.startsWith("commons-derive-"));
 
 describe("derive, the thread files", () => {
   test("opens a pull request that writes thread.md from every post, and logs it", async () => {
@@ -97,15 +109,31 @@ describe("derive, the thread files", () => {
       true,
     );
   });
-  test("removes its scratch folder, after a pass and after a failing one", async () => {
-    const before = scratch();
-    await derive(fakeGithub(files).deps, [], "commons-bot");
-    const broken = fakeGithub(files);
-    broken.github.openBranchPull = async () => {
-      throw new Error("GitHub is down");
-    };
-    await derive(broken.deps, [], "commons-bot");
-    expect(broken.warnings[0]).toContain("GitHub is down");
-    expect(scratch()).toEqual(before);
+  describe("its scratch folder", () => {
+    let root = "";
+    beforeEach(() => {
+      root = mkdtempSync(join(temp.real, "commons-derive-test-"));
+      temp.root = root;
+      temp.asked = 0;
+    });
+    afterEach(() => {
+      temp.root = undefined;
+      rmSync(root, { recursive: true, force: true });
+    });
+    test("is removed after a pass", async () => {
+      await derive(fakeGithub(files).deps, [], "commons-bot");
+      expect(temp.asked).toBe(1);
+      expect(readdirSync(root)).toEqual([]);
+    });
+    test("is removed after a failing run", async () => {
+      const broken = fakeGithub(files);
+      broken.github.openBranchPull = async () => {
+        throw new Error("GitHub is down");
+      };
+      await derive(broken.deps, [], "commons-bot");
+      expect(broken.warnings[0]).toContain("GitHub is down");
+      expect(temp.asked).toBe(1);
+      expect(readdirSync(root)).toEqual([]);
+    });
   });
 });
