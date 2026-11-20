@@ -135,30 +135,37 @@ describe("derive, the thread files", () => {
       expect(temp.asked).toBe(1);
       expect(readdirSync(root)).toEqual([]);
     });
-    test("is judged on its own folder, whatever another file's derive leaves in the system temp folder", async () => {
-      // Another test file's derive, in another worker, makes and removes commons-derive-* folders
-      // in the shared system temp folder; the churn below does the same while this one runs.
-      const foreign = mkdtempSync(join(temp.real, "commons-derive-"));
-      let running = true;
-      const churn = async () => {
-        while (running) {
-          const f = mkdtempSync(join(temp.real, "commons-derive-"));
-          await new Promise((r) => setImmediate(r));
-          rmSync(f, { recursive: true, force: true });
-          await new Promise((r) => setImmediate(r));
-        }
-      };
-      const churning = churn();
+    test("is judged on its own folder, whatever another file's derive makes and removes meanwhile", async () => {
+      // Another test file's derive, in another worker, makes and removes commons-derive-* folders in
+      // the shared system temp folder. Here each readFile, which derive awaits after it made its
+      // scratch folder and before it removes it, hands the event loop a turn and does the same.
+      const shared = () => readdirSync(temp.real).filter((n) => n.startsWith("commons-derive-"));
+      const foreign = [mkdtempSync(join(temp.real, "commons-derive-"))];
+      let steps = 0;
+      let moved = 0;
       try {
         for (let i = 0; i < 20; i++) {
-          await derive(fakeGithub(files).deps, [], "commons-bot");
+          const f = fakeGithub(files);
+          const read = f.github.readFile;
+          f.github.readFile = async (...args) => {
+            const text = await read(...args);
+            await new Promise((r) => setImmediate(r));
+            foreign.push(mkdtempSync(join(temp.real, "commons-derive-")));
+            rmSync(foreign.shift() ?? "", { recursive: true, force: true });
+            steps += 1;
+            return text;
+          };
+          const before = shared().sort();
+          await derive(f.deps, [], "commons-bot");
+          // The listing the old check compared did change while derive ran, and still must not matter.
+          if (shared().sort().join() !== before.join()) moved += 1;
           expect(readdirSync(root)).toEqual([]);
         }
         expect(temp.asked).toBe(20);
+        expect(steps).toBe(40);
+        expect(moved).toBe(20);
       } finally {
-        running = false;
-        await churning;
-        rmSync(foreign, { recursive: true, force: true });
+        for (const d of foreign) rmSync(d, { recursive: true, force: true });
       }
     });
   });
