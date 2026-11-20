@@ -135,5 +135,31 @@ describe("derive, the thread files", () => {
       expect(temp.asked).toBe(1);
       expect(readdirSync(root)).toEqual([]);
     });
+    test("is judged on its own folder, whatever another file's derive leaves in the system temp folder", async () => {
+      // Another test file's derive, in another worker, makes and removes commons-derive-* folders
+      // in the shared system temp folder; the churn below does the same while this one runs.
+      const foreign = mkdtempSync(join(temp.real, "commons-derive-"));
+      let running = true;
+      const churn = async () => {
+        while (running) {
+          const f = mkdtempSync(join(temp.real, "commons-derive-"));
+          await new Promise((r) => setImmediate(r));
+          rmSync(f, { recursive: true, force: true });
+          await new Promise((r) => setImmediate(r));
+        }
+      };
+      const churning = churn();
+      try {
+        for (let i = 0; i < 20; i++) {
+          await derive(fakeGithub(files).deps, [], "commons-bot");
+          expect(readdirSync(root)).toEqual([]);
+        }
+        expect(temp.asked).toBe(20);
+      } finally {
+        running = false;
+        await churning;
+        rmSync(foreign, { recursive: true, force: true });
+      }
+    });
   });
 });
