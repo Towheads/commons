@@ -54,9 +54,6 @@ token_env=$(cd "$root" && "$node_bin" src/bot/preflight.ts --config "$config_abs
   echo "bot-install: the bot cannot run with this config; nothing was installed" >&2
   exit 1
 }
-case "$token_env" in
-  "" | [0-9]* | *[!A-Za-z0-9_]*) echo "bot-install: '$token_env' is not a variable name" >&2; exit 1 ;;
-esac
 
 # The text goes into the template through sed: escape XML first, then sed's replacement characters.
 render() {

@@ -202,6 +202,14 @@ describe("scripts/bot-install", () => {
         },
         /does not parse/,
       ],
+      ...["1X", "A|B"].map((name): [string, (s: Setup) => Record<string, string>, RegExp] => [
+        `a token variable named ${name}, which is not a variable name`,
+        (s) => {
+          s.writeConfig({ tokenEnv: name });
+          return {};
+        },
+        /is not a variable name/,
+      ]),
     ];
     test.each(cases)("%s", (_name, arrange, message) => {
       const s = setup();

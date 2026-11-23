@@ -34,6 +34,14 @@ describe("preflight", () => {
       ENV,
       /owner\/name/,
     ],
+    ...["1X", "A|B", "A-B", "A&B", "A B"].map(
+      (name): [string, () => string[], Record<string, string>, RegExp] => [
+        `a token variable named '${name}', which is not a variable name`,
+        () => ["--config", world({ tokenEnv: name }).path],
+        { [name]: "ghp_fake" },
+        /is not a variable name/,
+      ],
+    ),
     ["a token variable that is unset", () => ["--config", world().path], {}, /holds no token/],
     [
       "a token variable that is empty",
