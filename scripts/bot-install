@@ -1,0 +1,75 @@
+#!/bin/sh
+# Installs the Commons merge bot on this Mac as a kept-running service. Usage: scripts/bot-install --config <path>
+#
+# Network calls: none by this script. The bot it installs calls the GitHub API for the config's
+# `repo` (api.github.com, with your token) every `pollSeconds`, and the model at the config's
+# `model.baseUrl`.
+#
+# Before it writes or loads anything, this script runs the bot's own checks (src/bot/preflight.ts)
+# and stops with the error, writing nothing, when the config does not load, the environment
+# variable the config names in `tokenEnv` is not set in this shell, or the rulebook files in the
+# private clone cannot be read.
+#
+# What this script writes:
+#   - ~/Library/LaunchAgents/com.towheads.commons-bot.plist, the service definition, rendered from
+#     scripts/bot.plist.template: a per-user LaunchAgent that runs this clone's src/bot/main.ts
+#     with your node and the config you name, at login, restarted whenever it exits.
+#   - .commons/ in this clone, where launchd writes the bot's output (stdout and stderr) to
+#     .commons/bot.log. Nothing rotates that file.
+#   It loads the agent with `launchctl bootstrap`.
+#
+# The token is never written to a file or to the log. It is handed to this login session's
+# launchd with `launchctl setenv` (briefly visible in the process list), so a reboot or logout
+# loses it: run this script again after one. Until then the log says the variable holds no token.
+#
+# To remove it, run: scripts/bot-uninstall
+# That unloads the agent, deletes the plist and unsets the token variable.
+set -eu
+
+usage() {
+  echo "usage: scripts/bot-install --config <path>" >&2
+  exit 2
+}
+
+config=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --config) [ $# -ge 2 ] || usage; config=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[ -n "$config" ] || usage
+
+command -v launchctl >/dev/null 2>&1 || { echo "bot-install: launchctl not found; this installs on macOS only" >&2; exit 1; }
+node_bin=$(command -v node) || { echo "bot-install: node not found; install Node 22 first" >&2; exit 1; }
+root=$(cd "$(dirname "$0")/.." && pwd)
+[ -f "$root/src/bot/main.ts" ] || { echo "bot-install: $root/src/bot/main.ts is missing" >&2; exit 1; }
+
+# The service runs from the clone, so a relative path in the config means the same at both times.
+case "$config" in
+  /*) config_abs=$config ;;
+  *) config_abs="$PWD/$config" ;;
+esac
+token_env=$(cd "$root" && "$node_bin" src/bot/preflight.ts --config "$config_abs") || {
+  echo "bot-install: the bot cannot run with this config; nothing was installed" >&2
+  exit 1
+}
+
+# The text goes into the template through sed: escape XML first, then sed's replacement characters.
+render() {
+  printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/[\\&|]/\\&/g'
+}
+
+plist="$HOME/Library/LaunchAgents/com.towheads.commons-bot.plist"
+mkdir -p "$HOME/Library/LaunchAgents" "$root/.commons"
+sed -e "s|@NODE@|$(render "$node_bin")|g" \
+    -e "s|@CLONE@|$(render "$root")|g" \
+    -e "s|@CONFIG@|$(render "$config_abs")|g" \
+    -e "s|@TOKEN_ENV@|$token_env|g" \
+    "$root/scripts/bot.plist.template" > "$plist"
+
+domain="gui/$(id -u)"
+launchctl setenv "$token_env" "$(printenv "$token_env")"
+launchctl bootout "$domain" "$plist" >/dev/null 2>&1 || true
+launchctl bootstrap "$domain" "$plist"
+echo "bot-install: installed $plist; its output is in $root/.commons/bot.log; remove it with scripts/bot-uninstall"

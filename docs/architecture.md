@@ -65,6 +65,19 @@ whatever order they are read in, and carries no other front matter.
 
 `src/bot/` is the merge bot, run on the mini with `npm run bot -- --config <path> [--once]`.
 
+- **Install on the mini.** `scripts/bot-install --config <path>` keeps the bot running as the
+  per-user launchd service `com.towheads.commons-bot`, rendered from `scripts/bot.plist.template`
+  to `~/Library/LaunchAgents/com.towheads.commons-bot.plist`: it runs this clone's
+  `src/bot/main.ts --config <path>`, at login, and restarts it when it exits. Its stdout and
+  stderr, including each `pass failed` line, go to `.commons/bot.log` in the clone (nothing
+  rotates it). Before writing anything, the install runs `src/bot/preflight.ts`: the config must
+  load with `loadConfig`, the `tokenEnv` variable must be set in the shell, and the rulebook must
+  read with `loadRulebook`; otherwise it exits non-zero with the error and writes nothing. The
+  token is never in the plist or the log: install passes it to the login session's launchd with
+  `launchctl setenv`, so a reboot loses it and install must be run again (until then the log says
+  the variable holds no token). `scripts/bot-uninstall` unloads the service, unsets that variable
+  and deletes the plist.
+
 - **Config** is one JSON file: `repo`, `owner` (the GitHub login whose `retract` and `lift` comments count), `tokenEnv` (the name of the environment variable that holds
   the GitHub token; the token is never in the file), `pollSeconds`, `retryHoldMinutes`, `stages`
   (ordered stage names), `privateClonePath`, `rulebookFiles`, `logPath`, and `model.baseUrl`,

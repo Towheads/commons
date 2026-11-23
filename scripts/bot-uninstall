@@ -1,0 +1,31 @@
+#!/bin/sh
+# Removes the Commons merge bot from this Mac. Usage: scripts/bot-uninstall
+#
+# Network calls: none. The bot it removes called the GitHub API and the model every poll.
+#
+# What this script does, and writes nothing:
+#   - unloads the per-user LaunchAgent com.towheads.commons-bot with `launchctl bootout`, which
+#     stops the bot;
+#   - unsets the token variable that scripts/bot-install set in this login session with
+#     `launchctl unsetenv` (its name is recorded in the definition);
+#   - deletes the service definition, ~/Library/LaunchAgents/com.towheads.commons-bot.plist,
+#     that scripts/bot-install rendered from scripts/bot.plist.template.
+# It leaves .commons/bot.log in this clone in place.
+# If the bot was never installed it does nothing.
+#
+# This is the removal command: scripts/bot-uninstall
+set -eu
+
+plist="$HOME/Library/LaunchAgents/com.towheads.commons-bot.plist"
+
+if [ ! -e "$plist" ]; then
+  echo "bot-uninstall: not installed, nothing to do"
+  exit 0
+fi
+token_env=$(sed -n 's/^<!-- token-env: \([A-Za-z0-9_]*\) -->$/\1/p' "$plist" | head -n 1)
+if command -v launchctl >/dev/null 2>&1; then
+  launchctl bootout "gui/$(id -u)" "$plist" >/dev/null 2>&1 || true
+  [ -z "$token_env" ] || launchctl unsetenv "$token_env" >/dev/null 2>&1 || true
+fi
+rm -f "$plist"
+echo "bot-uninstall: removed $plist"
