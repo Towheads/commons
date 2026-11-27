@@ -32,6 +32,10 @@ export interface Github extends BoardGithub, RepoReader {
   hasComment(pr: number, marker: string): Promise<boolean>;
   comment(pr: number, body: string): Promise<void>;
   squashMerge(pr: number, head: string): Promise<void>;
+  /** The raw `mergeable_state` of a pull request: whatever GitHub sent, for the merge table to judge. */
+  mergeState(pr: number): Promise<unknown>;
+  /** Merges the pull request's base into its branch; GitHub refuses it when the head is not `expectedHead`. */
+  updateBranch(pr: number, expectedHead: string): Promise<void>;
   listComments(pr: number): Promise<Note[]>;
   listEvents(pr: number): Promise<LabelEvent[]>;
   /** The text of a file at a commit, through the contents API. */
@@ -134,6 +138,12 @@ export function createGithub(
     },
     async squashMerge(pr, head) {
       await request("PUT", `/pulls/${pr}/merge`, { merge_method: "squash", sha: head });
+    },
+    async mergeState(pr) {
+      return rec(await request("GET", `/pulls/${pr}`))["mergeable_state"];
+    },
+    async updateBranch(pr, expectedHead) {
+      await request("PUT", `/pulls/${pr}/update-branch`, { expected_head_sha: expectedHead });
     },
     async listComments(pr) {
       return (await paged(`/issues/${pr}/comments`)).map((c) => ({

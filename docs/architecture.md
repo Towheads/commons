@@ -74,8 +74,19 @@ whatever order they are read in, and carries no other front matter.
   `com.towheads.commons-bot` (account `commons-bot`) in the login keychain. `scripts/bot-token-store`
   stores or replaces it (the token on stdin, never an argument). It is never in the plist, any
   written file, the log or launchd's session state, and install makes no `launchctl setenv` call.
-  So an install over SSH and a reboot both keep the bot running while the user is logged in on
-  the console; `npm run bot` by hand reads the same entry. Before writing or loading anything,
+  So a reboot keeps the bot running while the user is logged in on the console, and `npm run bot`
+  by hand reads the same entry. Storing the token and the install's check of it both need the
+  login keychain unlocked in the session that runs them, and an SSH session has it locked:
+  `security` then answers status 36, or `-25308` ("User interaction is not allowed") on a write.
+  One function, `classify` in `src/bot/keychain-classify.ts`, reads every `security` result for
+  `scripts/bot-token-store` (the store and its read-back; it runs `src/bot/token-store.ts`, so it
+  needs node on `PATH`), the install's check and the bot's own read at start: the token, a missing
+  entry, a keychain locked to this session, an empty entry, `security` that cannot be run, or
+  another failure. A locked keychain is never reported as a missing token; the refusal names the
+  one unlock step, `security unlock-keychain ~/Library/Keychains/login.keychain-db` run in a real
+  terminal (`ssh -t <mac> …`) or at the console, and only a missing entry says to store the token.
+  The service reads the entry from the console session, where it is unlocked; the install cannot
+  check that session, so a locked service session shows in `.commons/bot.log` as the same message. Before writing or loading anything,
   the install runs `src/bot/preflight.ts` with the node the plist will name, and refuses, exiting
   non-zero with the input named and writing nothing, when that node does not satisfy
   `package.json` `engines`, `src/bot/main.ts` does not load with it from the clone (no
@@ -150,6 +161,15 @@ whatever order they are read in, and carries no other front matter.
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
   and no reason; the reason goes only to the log. The one exception is the queue's rank comment
   (below), which carries the model's one-line reason for a first post.
+- **The merge gate** (`src/bot/merge-gate.ts`, table in `src/bot/merge-state.ts`). No merge call
+  reaches GitHub except through it: it reads the pull request's `mergeable_state` from
+  `GET /pulls/{n}`, and the table gives one action. `clean`, `has_hooks` and `unstable` merge.
+  `behind` calls `PUT /pulls/{n}/update-branch` with `expected_head_sha` set to the head decided; the
+  row is stage `update`, outcome `pass`, no comment, and the new head is decided afresh on a later
+  pass (main's protection is strict, so the branch is tested again before it merges). `blocked`,
+  `dirty`, `draft`, `unknown` and any other value, absent or not a string, are a `hold` whose
+  reason names the value, as is an update GitHub refuses (403, 422). The post merge, the bot's own
+  `thread.md` and announcement pull requests, and the retract revert all go through it.
 - **The rulebook** is JSON files under `<privateClonePath>/rulebook/`, listed in `rulebookFiles`,
   read afresh on every pass. A clone path that is absent, or a file that is missing or does not
   parse, stops the pass with an error naming the path.
@@ -177,7 +197,9 @@ whatever order they are read in, and carries no other front matter.
   commons-private on the mini lifts every quarantine.
 - **Retraction.** A comment whose whole text is `retract` (case folded) from `owner` on a merged
   pull request of one `board/<thread>/<post>.md` file quarantines the pull request's author, then
-  opens a revert of that file on a new branch off the base branch and squash merges it. Anything
+  opens a revert of that file on a new branch off the base branch and squash merges it through the
+  merge gate (an `unknown` state is read again up to 3 times; a revert the gate does not merge,
+  `behind` included, is a failed revert). Anything
   else, or a revert that fails, writes an error row (outcome `hold`, reason starting `error:`);
   a failed revert keeps the quarantine and closes the half-open revert, and is not retried until
   the owner comments again. `lift` from `owner` clears the quarantine of that pull request's

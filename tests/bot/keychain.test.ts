@@ -25,6 +25,13 @@ describe("readToken", () => {
     ]);
   });
 
+  test("with no step named it reads as the bot's start: a locked keychain is left to the service to retry", () => {
+    const locked = { status: 36, stdout: "", stderr: "" };
+    expect(() => readToken(() => locked)).toThrow(/locked to this session/);
+    expect(() => readToken(() => locked)).toThrow(/the service starts the bot again/);
+    expect(() => readToken(() => locked)).not.toThrow(/bot-install again/);
+  });
+
   test.each([
     [
       "missing",
