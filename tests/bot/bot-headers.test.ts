@@ -7,6 +7,8 @@ import { ROOT } from "../daemon/helpers.ts";
 
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 const SCRIPTS = ["scripts/bot-install", "scripts/bot-uninstall"];
+/** The keychain the headers tell the owner to unlock. */
+const UNLOCKED_KEYCHAIN = "~/Library/Keychains/login.keychain-db";
 const STORE = "scripts/bot-token-store";
 const REMOVE_ENTRY = "security delete-generic-password -s com.towheads.commons-bot -a commons-bot";
 
@@ -45,6 +47,17 @@ describe("each bot script opens with a header the operator can read aloud", () =
     expect(h).toContain("no `launchctl setenv` call");
   });
 
+  test.each(["scripts/bot-install", STORE])(
+    "%s: the header says the login keychain must be unlocked in the session, that SSH has it locked, and the command that unlocks it",
+    (path) => {
+      const h = header(path).replace(/\n# +/g, " ");
+      expect(h).toContain("login keychain must be unlocked in the session that runs");
+      expect(h).toMatch(/An SSH session has it\s+locked/);
+      expect(h).toContain(`security unlock-keychain ${UNLOCKED_KEYCHAIN}`);
+      expect(h).toContain("ssh -t");
+    },
+  );
+
   test("the uninstall header says it leaves the keychain entry and names the command that removes it", () => {
     const h = header("scripts/bot-uninstall").replace(/\n# +/g, " ");
     expect(h).toContain("leaves the bot's token in your login keychain");
@@ -73,7 +86,8 @@ describe("each bot script opens with a header the operator can read aloud", () =
   test.each([...SCRIPTS, STORE])("%s: every path its header names is one the code uses", (path) => {
     const h = header(path);
     for (const m of h.matchAll(/\.commons\/[\w.]*\w/g)) expect(m[0]).toBe(LOG);
-    for (const m of h.matchAll(/~\/Library\/[\w./-]*\w/g)) expect(m[0]).toBe(`~/${PLIST}`);
+    for (const m of h.matchAll(/~\/Library\/[\w./-]*\w/g))
+      expect([`~/${PLIST}`, UNLOCKED_KEYCHAIN]).toContain(m[0]);
     for (const m of h.matchAll(/(?:scripts|src\/bot)\/[\w.-]*\w/g))
       expect(existsSync(join(ROOT, m[0])), m[0]).toBe(true);
   });
@@ -84,10 +98,14 @@ describe("the code agrees with the headers", () => {
     for (const path of SCRIPTS) expect(read(path)).toContain(`plist="$HOME/${PLIST}"`);
   });
 
-  test("the store script writes the entry the service reads", () => {
-    const code = read(STORE);
-    expect(code).toContain(`service=${KEYCHAIN_SERVICE}`);
-    expect(code).toContain(`account=${KEYCHAIN_ACCOUNT}`);
+  test("the store script writes the entry the service reads, by the same constants", () => {
+    expect(read(STORE)).toContain("src/bot/token-store.ts");
+    const code = read("src/bot/token-store.ts");
+    expect(code).toContain("KEYCHAIN_SERVICE");
+    expect(code).toContain("KEYCHAIN_ACCOUNT");
+    expect(read("src/bot/keychain.ts")).toContain(`KEYCHAIN_SERVICE = LABEL`);
+    expect(KEYCHAIN_SERVICE).toBe(LABEL);
+    expect(KEYCHAIN_ACCOUNT).toBe("commons-bot");
   });
 
   test("the template carries the label and sends output to the log the header names", () => {
