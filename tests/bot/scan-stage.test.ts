@@ -98,6 +98,7 @@ describe("what the stage scans", () => {
     ["hold, quarantine", ["junk", bad], "quarantine"],
     ["quarantine first", [bad, pass], "quarantine"],
   ])("the worst of two posts wins: %s", async (_n, says, want) => {
+    // decision #4: the injection scan is a built stage, and a post the scan quarantines is not passed.
     expect((await scan(ctx([post(1), post(2)], says).c)).outcome).toBe(want);
   });
 });

@@ -20,6 +20,7 @@ import type { Exchange } from "../helpers/replay.ts";
 describe("a pull request whose stages all pass", () => {
   const ex = [pulls("pulls.json"), files(7, "files-board.json"), chat, merge(7)];
   test("is squash merged through the API, pinned to the reviewed head, with a row per stage and the merge", async () => {
+    // decision #3: the board is post files the bot merges after moderation; this is the bot's merge of a post's pull request.
     const r = await run(ex, asksModel);
     expect(r.result).toBeUndefined();
     const m = merges(r.calls);
@@ -67,6 +68,7 @@ describe("a pull request whose stages all pass", () => {
     );
   });
   test("is held, not merged, when the model is down", async () => {
+    // decision #8: the model is on the Studio; with it off a post waits (held, not merged) as an open pull request.
     const down: Exchange = { ...chat, status: 503 };
     const r = await run(
       [
@@ -92,6 +94,7 @@ describe("a pull request a stage holds", () => {
     postComment(7),
   ];
   test("stays open with one generic comment that carries no reason, and the reason goes to the log", async () => {
+    // decision #15: only a post that passes every stage is merged into the clone; one a stage holds stays an open pull request.
     const r = await run(ex, holds);
     expect(merges(r.calls)).toEqual([]);
     const posted = r.calls.filter((c) => c.method === "POST");

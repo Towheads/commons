@@ -61,6 +61,7 @@ function target(name: string): string {
 
 describe("validatePost on the fixtures", () => {
   test.each(Object.entries(EXPECTED))("%s", (name, expected) => {
+    // decision #16: a post is Markdown with YAML front matter; each fixture is one way the format passes or fails.
     const path = target(name);
     const r: ValidationResult = validatePost(path);
     if (expected.length === 0) {

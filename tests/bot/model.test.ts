@@ -25,6 +25,7 @@ describe("the model client", () => {
     });
   });
   test("another base URL and model name come from config alone", async () => {
+    // decision #8: the model is the Studio's, reached over the tailnet at the configured address; the address and name are config, never code.
     const other = { ...config, baseUrl: "http://other:9", name: "llama" };
     const { fetchFn, calls } = replay([{ ...chat, url: "http://other:9/v1/chat/completions" }]);
     await createModelClient(other, fetchFn).chat([]);

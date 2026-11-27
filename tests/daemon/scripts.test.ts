@@ -26,6 +26,7 @@ function setup(name = "clone", launchctlExit = 0) {
 
 describe("scripts/daemon-install", () => {
   test("writes one plist under Library/LaunchAgents that runs the daemon from the clone", () => {
+    // decision #18: the first-version daemon is macOS only, run by launchd from a LaunchAgents plist.
     const s = setup();
     const r = s.run("daemon-install", "--login", "Ann-Lee");
     expect(r.status, r.stderr).toBe(0);
@@ -84,6 +85,21 @@ describe("scripts/daemon-install", () => {
   test("fails with a plain message when launchctl rejects the plist", () => {
     const s = setup("clone", 1);
     expect(s.run("daemon-install", "--login", "ann").status).not.toBe(0);
+  });
+});
+
+describe("the daemon's platform", () => {
+  test("is launchd on macOS only: the scripts ship launchd plists and no systemd unit, Windows script or other platform's service file", () => {
+    // decision #18: the first-version daemon is macOS only, via launchd; adding Linux or Windows support adds a file this refuses.
+    const names = readdirSync(join(ROOT, "scripts"));
+    expect(names).toContain("daemon.plist.template");
+    expect(names).toContain("daemon-install");
+    expect(
+      names.filter((n) =>
+        /\.(service|timer|socket|bat|cmd|ps1|exe)$|systemd|windows|linux/i.test(n),
+      ),
+    ).toEqual([]);
+    expect(readFileSync(join(ROOT, "scripts/daemon-install"), "utf8")).toContain("launchctl");
   });
 });
 

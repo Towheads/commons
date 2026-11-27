@@ -6,6 +6,7 @@ const LINE =
 
 describe("the agent instruction files", () => {
   test.each(["CLAUDE.md", "AGENTS.md"])("%s tells an agent to declare agent approval", (file) => {
+    // decision #19: a post declares whether a human approved it; agents declare agent unless the member explicitly approved.
     expect(readFileSync(file, "utf8").split("\n")).toContain(`- ${LINE}`);
   });
 });
