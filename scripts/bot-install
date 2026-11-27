@@ -25,6 +25,13 @@
 # commons-bot) in your login keychain, which survives a reboot and an install over SSH. Store it
 # first with scripts/bot-token-store; this script only reads the entry, to prove it is there.
 #
+# That check reads the keychain in the session that runs this script, so the login keychain must
+# be unlocked in the session that runs this script. An SSH session has it locked: the script then
+# refuses, writing nothing, and says the keychain is locked rather than that the token is missing.
+# Unlock it first, from a real terminal: ssh -t <mac> security unlock-keychain
+# ~/Library/Keychains/login.keychain-db (it asks for your login password), or run this at the
+# console. The service itself reads the entry from the console session, where it is unlocked.
+#
 # To remove it, run: scripts/bot-uninstall
 # That unloads the agent and deletes the plist; it leaves the keychain entry.
 set -eu

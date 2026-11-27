@@ -22,7 +22,7 @@ export const TOKEN_ENV = "COMMONS_BOT_TOKEN";
 /**
  * A `security` that keeps the one generic-password entry in a file: `find-generic-password` prints
  * it (exit 44 when absent) and `-i` reads `add-generic-password ... -w <token>` lines from stdin.
- * Its arguments and its stdin are recorded.
+ * Its arguments and its stdin are recorded. `lock()` makes it answer as a keychain locked to the session.
  */
 function stubSecurity() {
   const dir = tempDir();
@@ -33,6 +33,18 @@ function stubSecurity() {
 d='${dir}'
 for a in "$@"; do printf '%s\\n' "$a" >> "$d/args"; done
 printf -- '--\\n' >> "$d/args"
+if [ -e "$d/locked" ]; then
+  # A login keychain locked to this session: a read exits 36; a write through -i exits 0 with the
+  # -25308 error on stderr and stores nothing.
+  case "$1" in
+    find-generic-password) echo "security: SecKeychainSearchCopyNext: User interaction is not allowed." >&2; exit 36 ;;
+    -i)
+      while IFS= read -r line; do printf '%s\\n' "$line" >> "$d/stdin"; done
+      echo "security: SecKeychainItemCreateFromContent (<default>): User interaction is not allowed." >&2
+      echo "add-generic-password: returned -25308" >&2 ;;
+  esac
+  exit 0
+fi
 case "$1" in
   find-generic-password)
     [ -e "$d/entry" ] || { echo "The specified item could not be found in the keychain." >&2; exit 44; }
@@ -57,6 +69,8 @@ esac
     entry: () => (existsSync(join(dir, "entry")) ? read("entry").replace(/\n$/, "") : undefined),
     store: (token: string) => writeFileSync(join(dir, "entry"), `${token}\n`),
     remove: () => rmSync(join(dir, "entry"), { force: true }),
+    /** Locks the keychain to this session, as an SSH session finds the login keychain. */
+    lock: () => writeFileSync(join(dir, "locked"), ""),
   };
 }
 

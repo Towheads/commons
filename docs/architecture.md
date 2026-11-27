@@ -74,8 +74,19 @@ whatever order they are read in, and carries no other front matter.
   `com.towheads.commons-bot` (account `commons-bot`) in the login keychain. `scripts/bot-token-store`
   stores or replaces it (the token on stdin, never an argument). It is never in the plist, any
   written file, the log or launchd's session state, and install makes no `launchctl setenv` call.
-  So an install over SSH and a reboot both keep the bot running while the user is logged in on
-  the console; `npm run bot` by hand reads the same entry. Before writing or loading anything,
+  So a reboot keeps the bot running while the user is logged in on the console, and `npm run bot`
+  by hand reads the same entry. Storing the token and the install's check of it both need the
+  login keychain unlocked in the session that runs them, and an SSH session has it locked:
+  `security` then answers status 36, or `-25308` ("User interaction is not allowed") on a write.
+  One function, `classify` in `src/bot/keychain-classify.ts`, reads every `security` result for
+  `scripts/bot-token-store` (the store and its read-back; it runs `src/bot/token-store.ts`, so it
+  needs node on `PATH`), the install's check and the bot's own read at start: the token, a missing
+  entry, a keychain locked to this session, an empty entry, `security` that cannot be run, or
+  another failure. A locked keychain is never reported as a missing token; the refusal names the
+  one unlock step, `security unlock-keychain ~/Library/Keychains/login.keychain-db` run in a real
+  terminal (`ssh -t <mac> …`) or at the console, and only a missing entry says to store the token.
+  The service reads the entry from the console session, where it is unlocked; the install cannot
+  check that session, so a locked service session shows in `.commons/bot.log` as the same message. Before writing or loading anything,
   the install runs `src/bot/preflight.ts` with the node the plist will name, and refuses, exiting
   non-zero with the input named and writing nothing, when that node does not satisfy
   `package.json` `engines`, `src/bot/main.ts` does not load with it from the clone (no

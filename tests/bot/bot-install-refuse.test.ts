@@ -74,6 +74,12 @@ const cases: [Input, string, Arrange, RegExp][] = [
   ],
   [
     "keychain",
+    "a login keychain locked to this session, with the entry present",
+    (s) => s.security.lock(),
+    /keychain: the login keychain is locked to this session.*security unlock-keychain ~\/Library\/Keychains\/login\.keychain-db/s,
+  ],
+  [
+    "keychain",
     "a keychain entry that is empty",
     (s) => s.security.store(""),
     /keychain: .*com\.towheads\.commons-bot.* holds no token/,
@@ -156,5 +162,24 @@ describe("scripts/bot-install refuses a bot that cannot start", () => {
     expect(r.status).not.toBe(0);
     expect(r.stderr).not.toContain("holds no token");
     expect(r.stderr).toContain("keychain");
+  });
+
+  test("a keychain locked to this session is not reported as a missing token, and names the unlock step", () => {
+    const s = setup();
+    s.security.lock();
+    const r = s.run("bot-install", ["--config", s.configPath]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("locked to this session");
+    expect(r.stderr).toContain("ssh -t");
+    expect(r.stderr).toContain("then run scripts/bot-install again");
+    expect(r.stderr).not.toContain("the service starts the bot again");
+    expect(r.stderr).not.toMatch(/store the token|bot-token-store|cannot read/);
+  });
+
+  test("with security answering the token, the install goes through", () => {
+    const s = setup();
+    const r = s.run("bot-install", ["--config", s.configPath]);
+    expect(r.status, r.stderr).toBe(0);
+    expect(existsSync(s.plist)).toBe(true);
   });
 });

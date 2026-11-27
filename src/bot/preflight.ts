@@ -38,7 +38,12 @@ function loadEntry(root: string): string | undefined {
 }
 
 const here = join(fileURLToPath(import.meta.url), "../../..");
-const real: Inputs = { nodeVersion: process.version, root: here, loadEntry, readToken };
+const real: Inputs = {
+  nodeVersion: process.version,
+  root: here,
+  loadEntry,
+  readToken: () => readToken(undefined, "preflight"),
+};
 
 /**
  * The inputs the service runs with, in the order they are checked. A bot missing any one of them
