@@ -77,6 +77,7 @@ export function fakeGithub(
     hasComment: async () => false,
     comment: async () => {},
     squashMerge: async () => {},
+    mergeState: async () => "clean",
   });
   const deps: DeriveDeps = {
     github,

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { appendRow, readRows } from "../../src/bot/decision-log.ts";
 import { type CycleDeps, runCycle, watch } from "../../src/bot/watch.ts";
-import { botDirs, sampleConfig } from "../helpers/bot.ts";
+import { botDirs, holdWorld, sampleConfig } from "../helpers/bot.ts";
 import { stubGithub } from "../helpers/github.ts";
 
 /** The most times a test's loop may ask whether to stop: a pass that never counts ends it with a failure, not a timeout. */
@@ -96,5 +97,54 @@ describe("runCycle when the derive pass fails", () => {
     expect(warnings[0]).toBe("derive failed: main unreadable");
     expect(warnings[1]).toMatch(/^#9 not decided: /);
     expect(handled).toBe(0);
+  });
+});
+
+describe("a pull request that is behind main, over two passes", () => {
+  test("the first pass updates its branch; the second reads the new head clean, and merges it there", async () => {
+    const w = holdWorld({ pulls: [{ number: 7, head: "old1" }] });
+    const log: string[] = [];
+    let head = "old1";
+    let state = "behind";
+    const github = {
+      ...w.world.github,
+      listCommentsSince: async () => [],
+      login: async () => "commons-bot",
+      mainHead: async () => "c0ffee",
+      tree: async () => [],
+      listOpenPulls: async () => [{ number: 7, head, title: "t", author: "ada" }],
+      mergeState: async () => state,
+      updateBranch: async (pr: number, expected: string) => {
+        log.push(`update ${pr} ${expected}`);
+        head = "new2";
+        state = "clean";
+      },
+      squashMerge: async (pr: number, h: string) => {
+        log.push(`merge ${pr} ${h}`);
+      },
+    };
+    const deps: CycleDeps = {
+      config: { ...sampleConfig(w.dirs.clone, w.dirs.logPath), stages: ["first"] },
+      github,
+      stages: [{ name: "first", run: async () => ({ outcome: "pass", reason: "ok" }) }],
+      model: noModel,
+      appendRow: (row) => appendRow(w.dirs.logPath, row),
+      now: () => new Date("2026-11-27T10:00:00Z"),
+      warn: (m) => log.push(`warn ${m}`),
+    };
+    expect(await runCycle(deps)).toBe(1);
+    expect(log).toEqual(["update 7 old1"]);
+    expect(w.calls.filter((c) => c.startsWith("comment"))).toEqual([]);
+    expect(await runCycle(deps)).toBe(1);
+    expect(log).toEqual(["update 7 old1", "merge 7 new2"]);
+    const rows = (await readRows(w.dirs.logPath))
+      .filter((r) => r.stage !== "comments")
+      .map((r) => [r.stage, r.outcome, r.head]);
+    expect(rows).toEqual([
+      ["first", "pass", "old1"],
+      ["update", "pass", "old1"],
+      ["first", "pass", "new2"],
+      ["merge", "pass", "new2"],
+    ]);
   });
 });

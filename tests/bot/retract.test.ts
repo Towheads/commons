@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { API, comments, files, merge, postComment, pulls } from "../helpers/botrun.ts";
 import {
   commandRun,
@@ -104,4 +104,78 @@ describe("retract, from the owner on a merged post pull request", () => {
       expect(r.calls.filter((c) => c.method !== "GET")).toEqual([]);
     },
   );
+});
+
+/** Runs the fake clock on while a pass does its real I/O, until the pass is done. */
+async function settle<T>(run: Promise<T>): Promise<T> {
+  let done = false;
+  const finished = run.finally(() => {
+    done = true;
+  });
+  while (!done) {
+    await vi.advanceTimersByTimeAsync(1000);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  return finished;
+}
+
+describe("retract's revert merge asks the merge table first", () => {
+  const swap = (state: unknown) => [...ok.filter((e) => e !== rv.merge), rv.state(state), rv.merge];
+  const patch = { method: "PATCH", url: `${API}/pulls/9`, status: 200, json: {} };
+  const merges = (calls: { url: string }[]) =>
+    calls.filter((c) => c.url === `${API}/pulls/9/merge`);
+  test.each(["behind", "blocked", "dirty", "draft", undefined, ""])(
+    "a revert whose state is %j is not merged: error row, revert closed, author still quarantined",
+    async (state) => {
+      const r = await commandRun([...swap(state), patch, rv.unbranch]);
+      expect(merges(r.calls)).toEqual([]);
+      expect(r.calls.some((c) => c.url.endsWith("/update-branch"))).toBe(false);
+      expect(r.isQuarantined("ada")).toBe(true);
+      const failed = r.rows.filter((l) => l.stage === "retract" && l.outcome === "hold");
+      expect(failed).toHaveLength(1);
+      expect(failed[0].reason).toMatch(/^error: revert of .* failed: the revert was not merged/);
+      expect(r.rows.some((l) => l.stage === "retract" && l.outcome === "pass")).toBe(false);
+      expect(bodies(r.calls, "PATCH", "/pulls/9")).toEqual([{ state: "closed" }]);
+    },
+  );
+  test.each(["clean", "has_hooks", "unstable"])(
+    "a revert whose state is %s is merged",
+    async (s) => {
+      const r = await commandRun(swap(s));
+      expect(merges(r.calls)).toHaveLength(1);
+    },
+  );
+  test("an unknown state is read again, and the revert merges once GitHub has computed it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const unknown = rv.state("unknown");
+      const run = commandRun([
+        ...swap("unknown").slice(0, -2),
+        unknown,
+        rv.state("clean"),
+        rv.merge,
+      ]);
+      const r = await settle(run);
+      expect(merges(r.calls)).toHaveLength(1);
+      expect(r.calls.filter((c) => c.url === `${API}/pulls/9` && c.method === "GET")).toHaveLength(
+        2,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  test("an unknown state that stays unknown for 4 reads fails the revert", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const run = commandRun([...swap("unknown"), patch, rv.unbranch]);
+      const r = await settle(run);
+      expect(merges(r.calls)).toEqual([]);
+      expect(r.calls.filter((c) => c.url === `${API}/pulls/9` && c.method === "GET")).toHaveLength(
+        4,
+      );
+      expect(r.isQuarantined("ada")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -12,6 +12,8 @@ export function stubGithub(overrides: Partial<Github>): Github {
     "hasComment",
     "comment",
     "squashMerge",
+    "mergeState",
+    "updateBranch",
     "fileText",
     "listCommentsSince",
     "getPull",

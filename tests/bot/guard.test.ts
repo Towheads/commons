@@ -51,6 +51,7 @@ function setup(files: { path: string }[]) {
       comment: async (_pr: number, body: string) => {
         events.push(`comment ${body}`);
       },
+      mergeState: async () => "clean",
       squashMerge: async (pr: number) => {
         events.push(`merge ${pr}`);
       },
