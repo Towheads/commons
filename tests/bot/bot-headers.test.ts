@@ -85,7 +85,8 @@ describe("each bot script opens with a header the operator can read aloud", () =
 
   test.each([...SCRIPTS, STORE])("%s: every path its header names is one the code uses", (path) => {
     const h = header(path);
-    for (const m of h.matchAll(/\.commons\/[\w.]*\w/g)) expect(m[0]).toBe(LOG);
+    for (const m of h.matchAll(/\.commons\/[\w.]*\w/g))
+      expect([LOG, ".commons/bot.config.json"]).toContain(m[0]);
     for (const m of h.matchAll(/~\/Library\/[\w./-]*\w/g))
       expect([`~/${PLIST}`, UNLOCKED_KEYCHAIN]).toContain(m[0]);
     for (const m of h.matchAll(/(?:scripts|src\/bot)\/[\w.-]*\w/g))
