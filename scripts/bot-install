@@ -6,9 +6,11 @@
 # `model.baseUrl`.
 #
 # Before it writes or loads anything, this script runs the bot's own checks (src/bot/preflight.ts)
-# and stops with the error, writing nothing, when the config does not load, the environment
-# variable the config names in `tokenEnv` is not set in this shell, or the rulebook files in the
-# private clone cannot be read.
+# with the node it will write into the service definition, and stops with the error, writing
+# nothing, when any input the service will run with is missing: the node does not satisfy
+# package.json `engines`, the bot's entry module does not load with that node from this clone
+# (no node_modules), the login keychain entry below holds no token, the config does not load, or
+# the rulebook files in the private clone cannot be read.
 #
 # What this script writes:
 #   - ~/Library/LaunchAgents/com.towheads.commons-bot.plist, the service definition, rendered from
@@ -16,14 +18,15 @@
 #     with your node and the config you name, at login, restarted whenever it exits.
 #   - .commons/ in this clone, where launchd writes the bot's output (stdout and stderr) to
 #     .commons/bot.log. Nothing rotates that file.
-#   It loads the agent with `launchctl bootstrap`.
+#   It loads the agent with `launchctl bootstrap`. It makes no `launchctl setenv` call.
 #
-# The token is never written to a file or to the log. It is handed to this login session's
-# launchd with `launchctl setenv` (briefly visible in the process list), so a reboot or logout
-# loses it: run this script again after one. Until then the log says the variable holds no token.
+# The token is never written to a file, to the log or to launchd's session state. The bot reads it
+# itself, at each start, from the generic-password entry com.towheads.commons-bot (account
+# commons-bot) in your login keychain, which survives a reboot and an install over SSH. Store it
+# first with scripts/bot-token-store; this script only reads the entry, to prove it is there.
 #
 # To remove it, run: scripts/bot-uninstall
-# That unloads the agent, deletes the plist and unsets the token variable.
+# That unloads the agent and deletes the plist; it leaves the keychain entry.
 set -eu
 
 usage() {
@@ -50,8 +53,8 @@ case "$config" in
   /*) config_abs=$config ;;
   *) config_abs="$PWD/$config" ;;
 esac
-token_env=$(cd "$root" && "$node_bin" src/bot/preflight.ts --config "$config_abs") || {
-  echo "bot-install: the bot cannot run with this config; nothing was installed" >&2
+(cd "$root" && "$node_bin" src/bot/preflight.ts --config "$config_abs") || {
+  echo "bot-install: the bot would not start as installed; nothing was installed" >&2
   exit 1
 }
 
@@ -65,11 +68,9 @@ mkdir -p "$HOME/Library/LaunchAgents" "$root/.commons"
 sed -e "s|@NODE@|$(render "$node_bin")|g" \
     -e "s|@CLONE@|$(render "$root")|g" \
     -e "s|@CONFIG@|$(render "$config_abs")|g" \
-    -e "s|@TOKEN_ENV@|$token_env|g" \
     "$root/scripts/bot.plist.template" > "$plist"
 
 domain="gui/$(id -u)"
-launchctl setenv "$token_env" "$(printenv "$token_env")"
 launchctl bootout "$domain" "$plist" >/dev/null 2>&1 || true
 launchctl bootstrap "$domain" "$plist"
 echo "bot-install: installed $plist; its output is in $root/.commons/bot.log; remove it with scripts/bot-uninstall"

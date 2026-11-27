@@ -1,0 +1,46 @@
+#!/bin/sh
+# Stores, or replaces, the Commons merge bot's GitHub token in your login keychain.
+# Usage: scripts/bot-token-store   (paste the token at the silent prompt, or pipe it in on stdin)
+#
+# Network calls: none.
+#
+# What this script writes: one generic-password entry in your login keychain, service
+# com.towheads.commons-bot (the launchd label of ~/Library/LaunchAgents/com.towheads.commons-bot.plist,
+# rendered by scripts/bot-install from scripts/bot.plist.template), account commons-bot. The bot
+# reads it itself at each start, so no prompt, no shell variable and no `launchctl` state is
+# involved. It writes no file. Run it again to replace the token.
+#
+# The token is read from stdin, never taken as an argument, and is handed to the keychain through
+# `security -i` on its stdin, so it is in no process list. It refuses a token that is empty or has
+# whitespace or quotes. It then reads the entry back and stops if it does not match.
+#
+# To remove the entry, run: security delete-generic-password -s com.towheads.commons-bot -a commons-bot
+# (scripts/bot-uninstall removes the service and leaves this entry.)
+set -eu
+
+[ $# -eq 0 ] || { echo "usage: scripts/bot-token-store  (the token is read from stdin)" >&2; exit 2; }
+command -v security >/dev/null 2>&1 || { echo "bot-token-store: security not found; this stores in the macOS keychain only" >&2; exit 1; }
+
+service=com.towheads.commons-bot
+account=commons-bot
+
+if [ -t 0 ]; then
+  printf 'GitHub token for the bot (input is hidden): ' >&2
+  stty -echo
+  trap 'stty echo' EXIT
+  IFS= read -r token || token=
+  stty echo
+  printf '\n' >&2
+else
+  IFS= read -r token || token=
+fi
+case "$token" in
+  '') echo "bot-token-store: no token on stdin; nothing was stored" >&2; exit 1 ;;
+  *[[:space:]]* | *\"* | *\'* | *\\*) echo "bot-token-store: the token has whitespace or a quote; nothing was stored" >&2; exit 1 ;;
+esac
+
+printf 'add-generic-password -U -s %s -a %s -w %s\n' "$service" "$account" "$token" | security -i >/dev/null ||
+  { echo "bot-token-store: security could not store the entry" >&2; exit 1; }
+[ "$(security find-generic-password -s "$service" -a "$account" -w 2>/dev/null)" = "$token" ] ||
+  { echo "bot-token-store: the entry does not read back as the token; check the keychain is unlocked" >&2; exit 1; }
+echo "bot-token-store: stored the token in your login keychain ($service, account $account)"

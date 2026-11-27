@@ -6,11 +6,12 @@
 # What this script does, and writes nothing:
 #   - unloads the per-user LaunchAgent com.towheads.commons-bot with `launchctl bootout`, which
 #     stops the bot;
-#   - unsets the token variable that scripts/bot-install set in this login session with
-#     `launchctl unsetenv` (its name is recorded in the definition);
 #   - deletes the service definition, ~/Library/LaunchAgents/com.towheads.commons-bot.plist,
 #     that scripts/bot-install rendered from scripts/bot.plist.template.
-# It leaves .commons/bot.log in this clone in place.
+# It leaves .commons/bot.log in this clone in place, and it leaves the bot's token in your login
+# keychain (the generic-password entry com.towheads.commons-bot, account commons-bot), so a
+# reinstall needs no re-entry. To delete that entry too, run:
+#   security delete-generic-password -s com.towheads.commons-bot -a commons-bot
 # If the bot was never installed it does nothing.
 #
 # This is the removal command: scripts/bot-uninstall
@@ -22,10 +23,9 @@ if [ ! -e "$plist" ]; then
   echo "bot-uninstall: not installed, nothing to do"
   exit 0
 fi
-token_env=$(sed -n 's/^<!-- token-env: \([A-Za-z0-9_]*\) -->$/\1/p' "$plist" | head -n 1)
 if command -v launchctl >/dev/null 2>&1; then
   launchctl bootout "gui/$(id -u)" "$plist" >/dev/null 2>&1 || true
-  [ -z "$token_env" ] || launchctl unsetenv "$token_env" >/dev/null 2>&1 || true
 fi
 rm -f "$plist"
 echo "bot-uninstall: removed $plist"
+echo "bot-uninstall: left the token in your login keychain (com.towheads.commons-bot); delete it with: security delete-generic-password -s com.towheads.commons-bot -a commons-bot"

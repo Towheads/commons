@@ -3,12 +3,31 @@ import { parseArgs } from "node:util";
 import { loadConfig } from "./config.ts";
 import { appendRow } from "./decision-log.ts";
 import { createGithub } from "./github.ts";
+import { readToken } from "./keychain.ts";
 import { createModelClient } from "./model.ts";
 import { createFrictionStage } from "./stages/friction.ts";
 import { createStanding } from "./stages/friction-github.ts";
 import { resolveStages, stageRegistry } from "./stages.ts";
 import type { Stage } from "./types.ts";
 import { runCycle, watch } from "./watch.ts";
+
+/**
+ * The environment the service runs the bot with: the keychain's token under the variable the
+ * config names, replacing any value already there, so a stale variable never stands in for it.
+ * Throws when the config does not load or the keychain holds no token.
+ */
+export function serviceEnv(
+  argv: string[],
+  env: Record<string, string | undefined>,
+  read: () => string = readToken,
+): Record<string, string | undefined> {
+  const { values } = parseArgs({
+    args: argv,
+    options: { config: { type: "string" }, once: { type: "boolean" } },
+  });
+  if (values.config === undefined) throw new Error("usage: main.ts --config <path> [--once]");
+  return { ...env, [loadConfig(values.config).tokenEnv]: read() };
+}
 
 /**
  * `node src/bot/main.ts --config <path> [--once]`. Refuses to start without a config, a token in
@@ -64,8 +83,11 @@ export async function startBot(
 }
 
 if (import.meta.main) {
-  startBot(process.argv.slice(2), process.env, stageRegistry, fetch).catch((e: unknown) => {
-    console.error(`bot: ${e instanceof Error ? e.message : String(e)}`);
-    process.exit(1);
-  });
+  const argv = process.argv.slice(2);
+  Promise.resolve()
+    .then(() => startBot(argv, serviceEnv(argv, process.env), stageRegistry, fetch))
+    .catch((e: unknown) => {
+      console.error(`bot: ${e instanceof Error ? e.message : String(e)}`);
+      process.exit(1);
+    });
 }
