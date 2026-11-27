@@ -1,4 +1,5 @@
 import type { PullContext, Rulebook, StageResult } from "../types.ts";
+import { isOwnerWikiChange } from "./owner.ts";
 
 /** The rulebook file the stage reads; the config lists it in rulebookFiles. */
 const SCAN_FILE = "scan.json";
@@ -92,10 +93,13 @@ async function scanOne(ctx: PullContext, rules: ScanRules, path: string): Promis
 /**
  * Sends each post file of the pull request, as it is at the reviewed head, to the model with the
  * rulebook's prompt. The worst outcome wins: quarantine over hold over pass. A pull request with
- * anything but plain new posts in it is held, so no path reaches a clone unscanned.
+ * anything but plain new posts in it is held, so no path reaches a clone unscanned. The one
+ * exception is the owner's change that touches only wiki/, which passes without a model call.
  */
 export async function scan(ctx: PullContext): Promise<StageResult> {
   const rules = scanRules(ctx.rulebook);
+  if (isOwnerWikiChange(ctx))
+    return { outcome: "pass", reason: "the owner's wiki change, not scanned" };
   const odd = ctx.files.filter((f) => f.previous !== undefined || !POST_PATH.test(f.path));
   if (ctx.files.length === 0 || odd.length > 0) {
     const names = odd.map((f) => f.path).join(", ");

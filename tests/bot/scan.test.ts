@@ -6,7 +6,6 @@ import { stageRegistry } from "../../src/bot/stages.ts";
 import { botDirs, sampleConfig } from "../helpers/bot.ts";
 import {
   API,
-  baseline,
   chat,
   comments,
   files,
@@ -14,8 +13,9 @@ import {
   postComment,
   pulls,
   visible,
+  withBaseline,
 } from "../helpers/botrun.ts";
-import { type Exchange, fixture, replay } from "../helpers/replay.ts";
+import { type Exchange, fixture, type ReplayOptions, replay } from "../helpers/replay.ts";
 
 const POST = "board/hello/20261107T071000Z-ada.md";
 const read = (name: string): Exchange => ({
@@ -28,7 +28,12 @@ const reply = (name: string): Exchange => ({ ...chat, fixture: name });
 const rules = JSON.parse(fixture("scan-rulebook.json")) as Record<string, unknown>;
 
 /** The whole bot, once, with the real stage registry, the scan stage alone, and recorded replies. */
-async function runBot(exchanges: Exchange[], over: Record<string, unknown> = {}, model = "qwen") {
+async function runBot(
+  exchanges: Exchange[],
+  over: Record<string, unknown> = {},
+  model = "qwen",
+  options: ReplayOptions = {},
+) {
   const dirs = botDirs({ "scan.json": JSON.stringify({ ...rules, ...over }) });
   const cfg = sampleConfig(dirs.clone, dirs.logPath);
   const path = join(dirs.root, "bot.json");
@@ -41,7 +46,7 @@ async function runBot(exchanges: Exchange[], over: Record<string, unknown> = {},
       model: { ...cfg.model, name: model },
     }),
   );
-  const { fetchFn, calls: all } = replay([...exchanges, ...baseline]);
+  const { fetchFn, calls: all } = replay(withBaseline(exchanges), options);
   await startBot(["--config", path, "--once"], { COMMONS_BOT_TOKEN: "t" }, stageRegistry, fetchFn);
   const calls = visible(all, exchanges);
   const rows = readFileSync(dirs.logPath, "utf8").trim().split("\n");
@@ -99,6 +104,9 @@ describe("the scan stage through the bot", () => {
   test("a failed model call is a hold", async () => {
     const r = await runBot(
       base("scan-chat-pass.json").filter((e) => e !== chat && e.url !== chat.url),
+      {},
+      "qwen",
+      { allowMisses: true },
     );
     expect(r.log[0]).toMatchObject({ outcome: "hold" });
     expect(merges(r.calls)).toEqual([]);

@@ -7,21 +7,9 @@ import { UNREADABLE } from "../../validate/types.ts";
 import type { PullContext, Stage, StageResult } from "../types.ts";
 import { checkMentions } from "./format-mentions.ts";
 import { shapeOf } from "./format-shape.ts";
+import { ownerOf } from "./owner.ts";
 
 const reject = (reason: string): StageResult => ({ outcome: "reject", reason });
-
-/** The owner's login from the rulebook's format.json. Missing or malformed throws, so the pull request is held. */
-function ownerOf(ctx: PullContext): string {
-  const rule = ctx.rulebook["format.json"];
-  const owner =
-    typeof rule === "object" && rule !== null
-      ? (rule as Record<string, unknown>)["owner"]
-      : undefined;
-  if (typeof owner !== "string" || owner === "") {
-    throw new Error("rulebook: format.json has no owner login");
-  }
-  return owner.toLowerCase();
-}
 
 /**
  * Runs the posting script's own checker on a pull request's file. The file is written to a temp
@@ -60,7 +48,7 @@ async function checkFormat(
  * The first failure decides.
  */
 export const format: Stage = async (ctx) => {
-  const shape = shapeOf(ctx.files, ctx.author.toLowerCase() === ownerOf(ctx));
+  const shape = shapeOf(ctx.files, ctx.author.toLowerCase() === ownerOf(ctx.rulebook));
   if (shape.post === undefined) return shape.result;
   const { path, sha } = shape.post;
   const text = await ctx.repo.blob(sha);

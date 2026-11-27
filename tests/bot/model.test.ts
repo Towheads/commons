@@ -40,7 +40,7 @@ describe("the model client", () => {
     await expect(createModelClient(config, fetchFn).chat([])).rejects.toThrow(/no message/);
   });
   test("an unreachable endpoint fails", async () => {
-    const { fetchFn } = replay([]);
+    const { fetchFn } = replay([], { allowMisses: true });
     await expect(createModelClient(config, fetchFn).chat([])).rejects.toThrow(/model call failed/);
   });
   test("a call that outlasts timeoutMs fails as a timeout", async () => {

@@ -49,6 +49,12 @@ export const chatSays = (content: string): Exchange => ({
 });
 export const revertCalls = {
   head: inline("GET", "/git/ref/heads/main", 200, { object: { sha: "b4s3" } }),
+  /** The tree of that head, which the derive pass of the same bot pass reads. */
+  tree: inline("GET", "/git/trees/b4s3?recursive=1", 200, {
+    sha: "t0",
+    tree: [],
+    truncated: false,
+  }),
   branch: inline("POST", "/git/refs", 201, {}),
   file: (path: string) =>
     inline("GET", `/contents/${path}?ref=retract/pr-5-c1`, 200, { sha: "f1" }),
@@ -93,7 +99,10 @@ export async function commandRun(exchanges: Exchange[], setup: Setup = {}) {
     writeFileSync(join(dirs.clone, "quarantine", `${login}.json`), "{}\n");
   setup.prepare?.(dirs.clone);
   const files = reason === null ? ["limits.json"] : ["limits.json", "quarantine.json"];
-  const r = await run(exchanges, setup.stage ?? pass, dirs, (c) => ({
+  // Every pass lists the comments since the cursor: an empty list unless the test scripts that read.
+  const listing = (e: Exchange) => e.method === "GET" && e.url.includes("/issues/comments?since=");
+  const scripted = exchanges.some(listing) ? exchanges : [...exchanges, commentsSince([])];
+  const r = await run(scripted, setup.stage ?? pass, dirs, (c) => ({
     ...c,
     rulebookFiles: files,
   }));

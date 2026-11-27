@@ -38,6 +38,15 @@ export const baseline: Exchange[] = [
 
 export { gh };
 
+/**
+ * The scripted exchanges plus the baseline reads they did not script. A test's own exchange for a
+ * baseline URL replaces the baseline's, so it answers every read as it did when the first match won.
+ */
+export function withBaseline(exchanges: Exchange[]): Exchange[] {
+  const own = new Set(exchanges.map((e) => `${e.method} ${e.url}`));
+  return [...exchanges, ...baseline.filter((b) => !own.has(`${b.method} ${b.url}`))];
+}
+
 /** The calls a test scripted, without the per-pass reads of `baseline` it did not ask for. */
 export function visible(all: Call[], exchanges: Exchange[]): Call[] {
   const same = (a: Call | Exchange, c: Call) => a.method === c.method && a.url === c.url;
@@ -63,7 +72,7 @@ export async function run(
 ) {
   const cfgPath = join(dirs.root, "bot.json");
   writeFileSync(cfgPath, JSON.stringify(mutate(sampleConfig(dirs.clone, dirs.logPath))));
-  const { fetchFn, calls: all } = replay([...exchanges, ...baseline]);
+  const { fetchFn, calls: all } = replay(withBaseline(exchanges));
   const env = { COMMONS_BOT_TOKEN: "test-token" };
   const result = await startBot(
     ["--config", cfgPath, "--once"],

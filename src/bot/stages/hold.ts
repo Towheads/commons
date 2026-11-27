@@ -1,6 +1,7 @@
 import { addApproved, readApproved } from "../approved.ts";
 import { FIRST_POST, heldSince } from "../queue.ts";
 import type { PullContext, Stage } from "../types.ts";
+import { isOwnerWikiChange } from "./owner.ts";
 
 /** The approve word: the comment's whole text, trimmed and case folded. */
 export const isApproveWord = (body: string): boolean => body.trim().toLowerCase() === "approve";
@@ -28,11 +29,12 @@ async function approvedSince(ctx: PullContext, since: number): Promise<boolean> 
 }
 
 /**
- * Holds the first post of a login with no approved post, with reason `first-post`. The approver's
+ * Passes the owner's wiki change, which is no post, without touching the approved list. Holds the first post of a login with no approved post, with reason `first-post`. The approver's
  * word, said after the bot held this head commit, releases it and records the login as approved
  * for good. The cycle then shows it in the daily queue.
  */
 export const hold: Stage = async (ctx) => {
+  if (isOwnerWikiChange(ctx)) return { outcome: "pass", reason: "the owner's wiki change" };
   const world = ctx.world;
   if ((await readApproved(world.privateClonePath)).has(ctx.author.toLowerCase()))
     return { outcome: "pass", reason: "author has an approved post" };

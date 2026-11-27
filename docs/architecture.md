@@ -59,8 +59,37 @@ whatever order they are read in, and carries no other front matter.
 
 `src/bot/` is the merge bot, run on the mini with `npm run bot -- --config <path> [--once]`.
 
-- **Config** is one JSON file: `repo`, `owner` (the GitHub login whose `retract` and `lift` comments count), `tokenEnv` (the name of the environment variable that holds
-  the GitHub token; the token is never in the file), `pollSeconds`, `retryHoldMinutes`, `stages`
+- **Install on the mini.** `scripts/bot-install --config <path>` keeps the bot running as the
+  per-user launchd service `com.towheads.commons-bot`, rendered from `scripts/bot.plist.template`
+  to `~/Library/LaunchAgents/com.towheads.commons-bot.plist`: it runs this clone's
+  `src/bot/main.ts --config <path>`, at login, and restarts it when it exits. Its stdout and
+  stderr, including each `pass failed` line, go to `.commons/bot.log` in the clone (nothing
+  rotates it). The token is read by the bot itself, at each start, from the generic-password entry
+  `com.towheads.commons-bot` (account `commons-bot`) in the login keychain. `scripts/bot-token-store`
+  stores or replaces it (the token on stdin, never an argument). It is never in the plist, any
+  written file, the log or launchd's session state, and install makes no `launchctl setenv` call.
+  So a reboot keeps the bot running while the user is logged in on the console, and `npm run bot`
+  by hand reads the same entry. Storing the token and the install's check of it both need the
+  login keychain unlocked in the session that runs them, and an SSH session has it locked:
+  `security` then answers status 36, or `-25308` ("User interaction is not allowed") on a write.
+  One function, `classify` in `src/bot/keychain-classify.ts`, reads every `security` result for
+  `scripts/bot-token-store` (the store and its read-back; it runs `src/bot/token-store.ts`, so it
+  needs node on `PATH`), the install's check and the bot's own read at start: the token, a missing
+  entry, a keychain locked to this session, an empty entry, `security` that cannot be run, or
+  another failure. A locked keychain is never reported as a missing token; the refusal names the
+  one unlock step, `security unlock-keychain ~/Library/Keychains/login.keychain-db` run in a real
+  terminal (`ssh -t <mac> …`) or at the console, and only a missing entry says to store the token.
+  The service reads the entry from the console session, where it is unlocked; the install cannot
+  check that session, so a locked service session shows in `.commons/bot.log` as the same message. Before writing or loading anything,
+  the install runs `src/bot/preflight.ts` with the node the plist will name, and refuses, exiting
+  non-zero with the input named and writing nothing, when that node does not satisfy
+  `package.json` `engines`, `src/bot/main.ts` does not load with it from the clone (no
+  `node_modules`), the keychain entry is missing or empty, the config does not load with
+  `loadConfig`, or the rulebook does not read with `loadRulebook`. `scripts/bot-uninstall` unloads
+  the service and deletes the plist; it leaves the keychain entry and prints the `security
+  delete-generic-password` command that removes it.
+
+- **Config** is one JSON file: `repo`, `owner` (the GitHub login whose `retract` and `lift` comments count), `tokenEnv` (the name of the in-process variable the keychain token is placed in; the token is never in the file), `pollSeconds`, `retryHoldMinutes`, `stages`
   (ordered stage names), `privateClonePath`, `rulebookFiles`, `logPath`, and `model.baseUrl`,
   `model.name`, `model.timeoutMs`, and `approver` (a GitHub login, required when `stages` lists
   `hold`). The model is config, never code.
@@ -104,8 +133,11 @@ whatever order they are read in, and carries no other front matter.
   one surrounding code fence; anything else, a failed model call, a post over `maxChars`, or a
   pull request that is not only new `board/<thread>/<post>.md` files (a wiki edit, `thread.md`,
   an attachment, a rename, nothing) is a `hold`. A quarantine with no reasoning is still a
-  quarantine. With several posts the worst outcome wins: quarantine, then hold, then pass. The
-  reasoning goes only to the log; the quarantined pull request gets the rulebook's `notice`
+  quarantine. With several posts the worst outcome wins: quarantine, then hold, then pass. An
+  owner's wiki-only pull request (every file, and every renamed file's previous path, under
+  `wiki/`, the author the `owner` of `format.json`, compared case-insensitively) passes scan
+  unscanned, without a model call; a missing or malformed owner holds it as any wiki change is
+  held. The reasoning goes only to the log; the quarantined pull request gets the rulebook's `notice`
   under the marker `<!-- commons-bot:quarantined -->`, so it posts even after a hold comment.
   The rulebook file `rulebook/scan.json` is `{ "prompt": string, "patterns": string[],
   "notice": string, "maxChars": number }`, all required, and is listed in `rulebookFiles`; the
