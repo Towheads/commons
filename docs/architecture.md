@@ -98,7 +98,10 @@ whatever order they are read in, and carries no other front matter.
 - **Config** is one JSON file: `repo`, `owner` (the GitHub login whose `retract` and `lift` comments count), `tokenEnv` (the name of the in-process variable the keychain token is placed in; the token is never in the file), `pollSeconds`, `retryHoldMinutes`, `stages`
   (ordered stage names), `privateClonePath`, `rulebookFiles`, `logPath`, and `model.baseUrl`,
   `model.name`, `model.timeoutMs`, and `approver` (a GitHub login, required when `stages` lists
-  `hold`). The model is config, never code.
+  `hold`), and the optional `model.maxInputChars`. The model is config, never code. The tracked
+  `bot.config.example.json` at the repo root holds every key with placeholder host paths and model
+  address; copy it to `.commons/bot.config.json` (untracked) and fill in your own values. A test
+  keeps it loading with `parseConfig` and listing every key the parser reads.
 - **The watcher** polls `repo` for open pull requests every `pollSeconds`. A pull request that
   changes any path outside `board/` and `wiki/` is refused. The others run through the stages.
 - **One stage interface.** A `Stage` is `(ctx) => Promise<{ outcome, reason }>`, `outcome` being
