@@ -1,3 +1,4 @@
+import { gatedMerge } from "./merge-gate.ts";
 import { errorText } from "./pipeline.ts";
 import { type CommandDeps, commentKey, commentRow, noticeOnce, quarantine } from "./quarantine.ts";
 import type { IssueComment, PullFile } from "./types.ts";
@@ -9,9 +10,13 @@ function postFile(files: readonly PullFile[]): string | undefined {
   return /^board\/[^/]+\/(?!thread\.md$)[^/]+\.md$/.test(only.path) ? only.path : undefined;
 }
 
+/** GitHub works out a new pull request's merge state lazily, so `unknown` is read again briefly. */
+const UNKNOWN_READS = 3;
+const UNKNOWN_PAUSE_MS = 1000;
+
 /**
  * The owner's `retract` on a merged post pull request: quarantine its author, then open and squash
- * merge a revert of that one post file. A pull request that is not a merged single post is an
+ * merge a revert of that one post file, once its merge state allows (a revert that is not mergeable is a failure, not updated). A pull request that is not a merged single post is an
  * error row and nothing else. A revert that fails keeps the quarantine, closes the half-open revert
  * and writes an error row; it is never reported as done.
  */
@@ -42,7 +47,12 @@ export async function retract(deps: CommandDeps, c: IssueComment): Promise<void>
       body: `Reverts the post of #${c.pr} on the owner's word.`,
     });
     opened = revert.number;
-    await deps.github.squashMerge(revert.number, revert.head);
+    const gate = await gatedMerge(deps.github, revert.number, revert.head, {
+      update: false,
+      unknownReads: UNKNOWN_READS,
+      pause: () => new Promise((resolve) => setTimeout(resolve, UNKNOWN_PAUSE_MS)),
+    });
+    if (gate.kind !== "merged") throw new Error(`the revert was not merged: ${gate.reason}`);
     await deps.appendRow(
       commentRow(deps, c, "retract", "pass", `reverted ${path} in #${revert.number}`),
     );

@@ -1,5 +1,5 @@
 import type { PullContext, Rulebook, StageResult } from "../types.ts";
-import { ownerOf } from "./owner.ts";
+import { isOwnerWikiChange } from "./owner.ts";
 
 /** The rulebook file the stage reads; the config lists it in rulebookFiles. */
 const SCAN_FILE = "scan.json";
@@ -12,8 +12,6 @@ interface ScanRules {
 }
 
 const POST_PATH = /^board\/[^/]+\/(?!thread\.md$)[^/]+\.md$/;
-const inWiki = (path: string | undefined): boolean =>
-  path === undefined || path.startsWith("wiki/");
 const NO_REASON = "the model gave no reasoning";
 const RANK = { pass: 0, hold: 1, quarantine: 2 } as const;
 type Scanned = { outcome: keyof typeof RANK; reason: string };
@@ -92,15 +90,6 @@ async function scanOne(ctx: PullContext, rules: ScanRules, path: string): Promis
   return { outcome: v.verdict, reason: `${path}: ${v.reasoning}` };
 }
 
-/** Whether the author is the owner `format` names; a missing or malformed owner is not anyone. */
-function authoredByOwner(ctx: PullContext): boolean {
-  try {
-    return ctx.author.toLowerCase() === ownerOf(ctx.rulebook);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Sends each post file of the pull request, as it is at the reviewed head, to the model with the
  * rulebook's prompt. The worst outcome wins: quarantine over hold over pass. A pull request with
@@ -109,11 +98,7 @@ function authoredByOwner(ctx: PullContext): boolean {
  */
 export async function scan(ctx: PullContext): Promise<StageResult> {
   const rules = scanRules(ctx.rulebook);
-  if (
-    ctx.files.length > 0 &&
-    ctx.files.every((f) => inWiki(f.path) && inWiki(f.previous)) &&
-    authoredByOwner(ctx)
-  )
+  if (isOwnerWikiChange(ctx))
     return { outcome: "pass", reason: "the owner's wiki change, not scanned" };
   const odd = ctx.files.filter((f) => f.previous !== undefined || !POST_PATH.test(f.path));
   if (ctx.files.length === 0 || odd.length > 0) {

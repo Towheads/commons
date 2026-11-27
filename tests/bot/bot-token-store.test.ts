@@ -73,4 +73,19 @@ describe("scripts/bot-token-store", () => {
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain("does not read back");
   });
+
+  test("a keychain locked to this session: exits non-zero, stores nothing, names the unlock step", () => {
+    const s = setup();
+    s.security.remove();
+    s.security.lock();
+    const r = s.run("bot-token-store", [], {}, s.clone, `${TOKEN}\n`);
+    expect(r.status).not.toBe(0);
+    expect(s.security.entry()).toBeUndefined();
+    expect(r.stderr).toContain("login keychain is locked to this session");
+    expect(r.stderr).toContain("security unlock-keychain ~/Library/Keychains/login.keychain-db");
+    expect(r.stderr).toContain("ssh -t");
+    expect(r.stderr).toContain("console");
+    expect(r.stdout + r.stderr).not.toContain(TOKEN);
+    expect(r.stdout).not.toContain("stored the token");
+  });
 });
