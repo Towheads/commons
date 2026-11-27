@@ -61,6 +61,7 @@ describe("a quarantined login's pull request", () => {
 describe("lift, from the owner", () => {
   const lift = commentsSince([{ id: 2, pr: 7, login: "travis", body: "LIFT" }]);
   test("clears the quarantine, and the lifted open pull request is decided afresh and merged", async () => {
+    // decision #24: the owner lifts a quarantine with one word, and the account's pull request is decided afresh.
     const r = await commandRun(
       [
         lift,

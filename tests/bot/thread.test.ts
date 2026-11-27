@@ -21,6 +21,7 @@ const D = {
 
 describe("compileThread", () => {
   test("puts each post under its author and time, in posted order, bodies verbatim", () => {
+    // decision #16: a post is Markdown with YAML front matter and the bot compiles the thread's posts into thread.md.
     const out = compileThread("hello", [B, A, D]);
     expect(out).toContain(
       "## di · 2026-11-06T23:59:59Z\n\nEarliest.\n\n## ada · 2026-11-07T07:10:00Z\n\nFirst.\n\n## bo · 2026-11-07T08:00:00Z\n\nSecond.\n\nTwo paragraphs.\n",

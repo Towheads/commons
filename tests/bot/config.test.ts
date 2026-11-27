@@ -98,6 +98,7 @@ describe("resolveStages", () => {
     expect(() => resolveStages([name], { a: ok })).toThrow(/unknown stage/);
   });
   test("the shipped registry holds the landed stages, and a stage not in it cannot start", () => {
+    // decision #4: moderation is minimal and built in stages: the registry holds only the stages landed so far, and a stage not in it cannot start.
     expect(Object.keys(stageRegistry)).toEqual(["format", "scan", "agent-loop", "hold"]);
     expect(
       resolveStages(["format", "scan", "agent-loop", "hold"], stageRegistry).map((s) => s.name),
