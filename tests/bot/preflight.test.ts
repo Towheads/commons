@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { type Inputs, preflight } from "../../src/bot/preflight.ts";
@@ -60,6 +60,26 @@ describe("preflight", () => {
       /engines: cannot read the node range "\^22\.18"/,
     ],
     [
+      "a package.json that does not parse",
+      () => ({ pkg: "{" }),
+      /engines: cannot read .*package\.json/,
+    ],
+    [
+      "a package.json that is missing",
+      () => ({ pkg: null }),
+      /engines: cannot read .*package\.json/,
+    ],
+    [
+      "a package.json with no engines",
+      () => ({ pkg: "{}" }),
+      /engines: package\.json names no node range/,
+    ],
+    [
+      "a package.json whose node range is not a string",
+      () => ({ pkg: '{"engines":{"node":22}}' }),
+      /engines: package\.json names no node range/,
+    ],
+    [
       "an entry module that does not load",
       () => ({
         over: { loadEntry: () => "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'yaml'" },
@@ -106,12 +126,15 @@ describe("preflight", () => {
       argv?: string[];
       over?: Partial<Inputs>;
       engines?: string;
+      pkg?: string | null;
       config?: Record<string, unknown>;
     },
     RegExp,
   ][])("throws for %s", async (_name, arrange, message) => {
     const a = arrange();
     const w = world(a.config ?? {}, a.engines);
+    if (a.pkg === null) rmSync(join(w.root, "package.json"));
+    else if (a.pkg !== undefined) writeFileSync(join(w.root, "package.json"), a.pkg);
     await expect(preflight(a.argv ?? ["--config", w.path], inputs(w.root, a.over))).rejects.toThrow(
       message,
     );
