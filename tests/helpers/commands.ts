@@ -40,6 +40,8 @@ export const pullInfo = (n: number, login: string, merged: boolean) =>
     user: { login },
     merged,
     base: { ref: "main" },
+    /** For a pull request the same pass merges: the bot reads this before it merges. */
+    mergeable_state: "clean",
   });
 export const chatSays = (content: string): Exchange => ({
   method: chat.method,
@@ -65,6 +67,7 @@ export const revertCalls = {
     user: { login: "commons-bot" },
     head: { sha: "r3v3rt" },
   }),
+  state: (state: unknown) => inline("GET", "/pulls/9", 200, { mergeable_state: state }),
   merge: inline("PUT", "/pulls/9/merge", 200, { merged: true }),
   unbranch: inline("DELETE", "/git/refs/heads/retract/pr-5-c1", 204, null),
 };

@@ -100,6 +100,7 @@ export function holdWorld(o: WorldOptions) {
       calls.push(`comment ${n} ${body}`);
     },
     squashMerge: async () => {},
+    mergeState: async () => "clean",
     listComments: async (n) => o.comments?.[n] ?? [],
     listEvents: async (n) => o.events?.[n] ?? [],
     fileText: async (path) =>
