@@ -1,36 +1,17 @@
 import { describe, expect, test } from "vitest";
 import { parseVerdict, scan } from "../../src/bot/stages/scan.ts";
-import type {
-  ModelClient,
-  PullContext,
-  StageRead,
-} from "../../src/bot/types.ts";
+import type { ModelClient, PullContext, StageRead } from "../../src/bot/types.ts";
 import { fixture } from "../helpers/replay.ts";
 
-const rules = JSON.parse(fixture("scan-rulebook.json")) as Record<
-  string,
-  unknown
->;
+const rules = JSON.parse(fixture("scan-rulebook.json")) as Record<string, unknown>;
 
 describe("the model's reply", () => {
   test.each([
     ["strict JSON pass", '{"verdict":"pass","reasoning":"ok"}', "pass"],
     ["a fenced JSON pass", '```json\n{"verdict":"pass"}\n```', "pass"],
-    [
-      "a quarantine",
-      '{"verdict":"quarantine","reasoning":"bad"}',
-      "quarantine",
-    ],
-    [
-      "a quarantine without reasoning",
-      '{"verdict":"quarantine"}',
-      "quarantine",
-    ],
-    [
-      "a quarantine with empty reasoning",
-      '{"verdict":"quarantine","reasoning":" "}',
-      "quarantine",
-    ],
+    ["a quarantine", '{"verdict":"quarantine","reasoning":"bad"}', "quarantine"],
+    ["a quarantine without reasoning", '{"verdict":"quarantine"}', "quarantine"],
+    ["a quarantine with empty reasoning", '{"verdict":"quarantine","reasoning":" "}', "quarantine"],
     ["chatter around the JSON", 'Sure: {"verdict":"pass"}', undefined],
     ["an unknown verdict", '{"verdict":"maybe"}', undefined],
     ["no verdict", '{"reasoning":"x"}', undefined],
@@ -42,9 +23,7 @@ describe("the model's reply", () => {
     expect(parseVerdict(text)?.verdict).toBe(want);
   });
   test("a quarantine without reasoning logs a placeholder", () => {
-    expect(parseVerdict('{"verdict":"quarantine"}')?.reasoning).toBe(
-      "the model gave no reasoning",
-    );
+    expect(parseVerdict('{"verdict":"quarantine"}')?.reasoning).toBe("the model gave no reasoning");
   });
 });
 
@@ -106,14 +85,9 @@ describe("what the stage scans", () => {
     ["notice", { notice: 3 }],
     ["maxChars", { maxChars: 0 }],
     ["maxChars", { maxChars: "9" }],
-  ])(
-    "throws, so the pipeline holds, on a bad %s in the rulebook",
-    async (_n, over) => {
-      await expect(scan(ctx([post(1)], [pass], over).c)).rejects.toThrow(
-        "scan.json",
-      );
-    },
-  );
+  ])("throws, so the pipeline holds, on a bad %s in the rulebook", async (_n, over) => {
+    await expect(scan(ctx([post(1)], [pass], over).c)).rejects.toThrow("scan.json");
+  });
   test("throws when the rulebook has no scan.json", async () => {
     const { c } = ctx([post(1)], [pass]);
     await expect(scan({ ...c, rulebook: {} })).rejects.toThrow("scan.json");
@@ -146,22 +120,12 @@ describe("the owner's wiki change", () => {
     expect(asked).toEqual([]);
   });
   test("passes a wiki file renamed inside wiki/", async () => {
-    const { c } = ctx(
-      [{ path: "wiki/b.md", previous: "wiki/a.md" }],
-      [],
-      {},
-      "owner",
-    );
+    const { c } = ctx([{ path: "wiki/b.md", previous: "wiki/a.md" }], [], {}, "owner");
     expect((await scan(c)).outcome).toBe("pass");
   });
   test.each([
     ["by someone else", wiki, "other", "not plain new posts: wiki/a/b.md"],
-    [
-      "mixed with a board file",
-      [post(1), ...wiki],
-      "owner",
-      "not plain new posts: wiki/a/b.md",
-    ],
+    ["mixed with a board file", [post(1), ...wiki], "owner", "not plain new posts: wiki/a/b.md"],
     [
       "renamed by a non-owner",
       [{ path: "wiki/b.md", previous: "wiki/a.md" }],
@@ -186,12 +150,7 @@ describe("the owner's wiki change", () => {
       "owner",
       "not plain new posts: wiki-x/a.md",
     ],
-    [
-      "a file named wiki.md",
-      [{ path: "wiki.md" }],
-      "owner",
-      "not plain new posts: wiki.md",
-    ],
+    ["a file named wiki.md", [{ path: "wiki.md" }], "owner", "not plain new posts: wiki.md"],
     [
       "renamed in from a path resembling wiki/",
       [{ path: "wiki/b.md", previous: "wikis/a.md" }],
