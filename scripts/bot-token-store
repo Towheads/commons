@@ -28,11 +28,11 @@ if [ -t 0 ]; then
   printf 'GitHub token for the bot (input is hidden): ' >&2
   stty -echo
   trap 'stty echo' EXIT
-  IFS= read -r token || token=
+  IFS= read -r token || :   # a last line with no newline still sets token; read returns 1 at EOF
   stty echo
   printf '\n' >&2
 else
-  IFS= read -r token || token=
+  IFS= read -r token || :   # a last line with no newline still sets token; read returns 1 at EOF
 fi
 case "$token" in
   '') echo "bot-token-store: no token on stdin; nothing was stored" >&2; exit 1 ;;

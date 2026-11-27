@@ -109,7 +109,11 @@ export function setup(name = "clone", launchctlExit = 0, modules = true) {
   };
   const plist = join(home, PLIST);
   const calls = () => (existsSync(launchctl.calls) ? readFileSync(launchctl.calls, "utf8") : "");
-  return { clone, home, priv, configPath, writeConfig, run, plist, calls, security };
+  /** Puts a directory first on the PATH every later `run` uses. */
+  const prependPath = (dir: string) => {
+    env["PATH"] = `${dir}:${env["PATH"]}`;
+  };
+  return { clone, home, priv, configPath, writeConfig, run, plist, calls, security, prependPath };
 }
 
 export type Setup = ReturnType<typeof setup>;

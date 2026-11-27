@@ -53,6 +53,18 @@ case "$config" in
   /*) config_abs=$config ;;
   *) config_abs="$PWD/$config" ;;
 esac
+# A node that cannot run TypeScript (every node below 22.18) cannot run the checks below, or the
+# bot, so name it and engines here instead of letting the checks die on a raw loader error. The same
+# goes for a package.json that no node can load: it stops node before it reaches any check.
+engines=$("$node_bin" -p 'require(process.argv[1]).engines.node' "$root/package.json" 2>/dev/null) || {
+  echo "bot-install: engines: cannot read the node range in $root/package.json; nothing was installed" >&2
+  exit 1
+}
+if [ "$("$node_bin" -p 'process.features.typescript' 2>/dev/null)" != strip ]; then
+  node_version=$("$node_bin" -p process.version 2>/dev/null) || node_version=unknown
+  echo "bot-install: node $node_version ($node_bin) cannot run the bot's TypeScript and does not satisfy package.json engines $engines; nothing was installed" >&2
+  exit 1
+fi
 (cd "$root" && "$node_bin" src/bot/preflight.ts --config "$config_abs") || {
   echo "bot-install: the bot would not start as installed; nothing was installed" >&2
   exit 1

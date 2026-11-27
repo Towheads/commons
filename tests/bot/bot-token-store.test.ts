@@ -21,6 +21,14 @@ describe("scripts/bot-token-store", () => {
     expect(existsSync(`${s.home}/Library`)).toBe(false);
   });
 
+  test("stores a piped token that has no trailing newline", () => {
+    const s = setup();
+    s.security.remove();
+    const r = s.run("bot-token-store", [], {}, s.clone, "ghp_nonewline");
+    expect(r.status, r.stderr).toBe(0);
+    expect(s.security.entry()).toBe("ghp_nonewline");
+  });
+
   test("replaces a token already stored", () => {
     const s = setup();
     s.security.store("old-token");
