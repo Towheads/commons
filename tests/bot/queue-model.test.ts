@@ -130,3 +130,34 @@ describe("what the public comment may say", () => {
     expect(labels(w.calls)).toEqual(["label 1 first-post-today"]);
   });
 });
+
+describe("the post text a held pull request is ranked on", () => {
+  const sent = async (files: { path: string }[]) => {
+    const seen: string[] = [];
+    const w = holdWorld({
+      pulls: [{ number: 7 }],
+      rows: [heldRow(7, "2026-11-07T06:00:00Z")],
+      files: { 7: files },
+      chat: async (m) => {
+        seen.push(...m.map((x) => x.content));
+        return reverse(m);
+      },
+    });
+    await admit(w.world);
+    return seen.join("\n");
+  };
+  test("never includes an image or a wiki page", async () => {
+    const got = await sent([{ path: "wiki/t/after.png" }, { path: "wiki/t/t.md" }]);
+    expect(got).toContain("### PR 7");
+    expect(got).not.toContain("CONTENT OF");
+  });
+  test("is the board post, not the file listed first, and not thread.md", async () => {
+    const got = await sent([
+      { path: "wiki/t/after.png" },
+      { path: "board/t/thread.md" },
+      { path: "board/t/7.md" },
+    ]);
+    expect(got).toContain("body of 7");
+    expect(got).not.toContain("CONTENT OF");
+  });
+});

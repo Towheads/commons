@@ -61,6 +61,10 @@ export interface WorldOptions {
   approved?: string[];
   /** The text after the front matter of a post; default `body of <n>`. */
   body?: (n: number) => string;
+  /** The files of a pull request, by number; the default is its one board post. */
+  files?: Record<number, { path: string; previous?: string }[]>;
+  /** The rulebook the stages see; default empty. */
+  rulebook?: Record<string, unknown>;
   /** The model's `maxInputChars`. */
   maxInputChars?: number;
 }
@@ -84,9 +88,12 @@ export function holdWorld(o: WorldOptions) {
     const posted = o.pulls.find((p) => p.number === n)?.posted;
     return `---\nauthor: x\nposted: ${posted}\n---\n${o.body?.(n) ?? `body of ${n}`}`;
   };
+  const filesOf = (n: number) =>
+    o.files?.[n]?.map((f) => ({ status: "added", sha: `b${n}`, ...f }));
   const github: Github = stubGithub({
     listOpenPulls: async () => pulls,
-    listFiles: async (n) => [{ path: `board/t/${n}.md`, status: "added", sha: `b${n}` }],
+    listFiles: async (n) =>
+      filesOf(n) ?? [{ path: `board/t/${n}.md`, status: "added", sha: `b${n}` }],
     hasComment: async (n, marker) =>
       calls.some((c) => c.startsWith(`comment ${n} `) && c.includes(marker)),
     comment: async (n, body) => {
@@ -95,7 +102,10 @@ export function holdWorld(o: WorldOptions) {
     squashMerge: async () => {},
     listComments: async (n) => o.comments?.[n] ?? [],
     listEvents: async (n) => o.events?.[n] ?? [],
-    fileText: async (path) => text(Number(/(\d+)\.md$/.exec(path)?.[1])),
+    fileText: async (path) =>
+      /^board\/.*?(\d+)\.md$/.test(path)
+        ? text(Number(/(\d+)\.md$/.exec(path)?.[1]))
+        : `CONTENT OF ${path}`,
     addLabel: async (n, name) => {
       calls.push(`label ${n} ${name}`);
     },
@@ -121,8 +131,8 @@ export function holdWorld(o: WorldOptions) {
   };
   const ctx = (n: number): PullContext => ({
     ...(pulls.find((p) => p.number === n) as PullSummary),
-    files: [],
-    rulebook: {},
+    files: filesOf(n) ?? [],
+    rulebook: o.rulebook ?? {},
     repo: { blob: async () => "", mainBoard: async () => [] },
     model,
     read: async () => "",
