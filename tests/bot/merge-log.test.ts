@@ -19,6 +19,7 @@ function setup(failOn: string | undefined) {
       comment: async () => {
         events.push("comment");
       },
+      mergeState: async () => "clean",
       squashMerge: async (_pr, head) => {
         events.push(`merge ${head}`);
       },
@@ -56,6 +57,79 @@ describe("the merge row", () => {
     expect(d).toMatchObject({ stage: "merge", outcome: "hold" });
     expect(d.reason).toContain("disk full");
     expect(s.events).toEqual(["row first pass", "comment"]);
+  });
+});
+
+describe("the merge state read before the merge", () => {
+  /** A setup whose GitHub reports `state` and records the update-branch call. */
+  function withState(state: unknown) {
+    const s = setup(undefined);
+    s.deps.github.mergeState = async () => {
+      s.events.push("read state");
+      return state;
+    };
+    s.deps.github.updateBranch = async (pr, head) => {
+      s.events.push(`update ${pr} ${head}`);
+    };
+    return s;
+  }
+  test("a branch that is behind is updated at the decided head: an update row, no merge, no held comment", async () => {
+    const s = withState("behind");
+    const d = await handlePull(s.deps, pull);
+    expect(d).toMatchObject({ stage: "update", outcome: "pass" });
+    expect(s.events).toEqual([
+      "row first pass",
+      "read state",
+      "update 7 a1b2c3d",
+      "row update pass",
+    ]);
+  });
+  test("a refused update is a logged hold naming the refusal, with the held comment", async () => {
+    const s = withState("behind");
+    s.deps.github.updateBranch = async () => {
+      throw new Error("GitHub PUT /pulls/7/update-branch: HTTP 422 not allowed");
+    };
+    const rows: DecisionRow[] = [];
+    const append = s.deps.appendRow;
+    s.deps.appendRow = async (r) => {
+      rows.push(r);
+      await append(r);
+    };
+    const d = await handlePull(s.deps, pull);
+    expect(d).toMatchObject({ stage: "merge", outcome: "hold" });
+    expect(d.reason).toContain("HTTP 422");
+    expect(rows.at(-1)).toMatchObject({ stage: "merge", outcome: "hold", reason: d.reason });
+    expect(s.events.some((e) => e.startsWith("merge "))).toBe(false);
+  });
+  test.each(["blocked", "dirty", "draft", "unknown", "", undefined])(
+    "state %j is held before any merge call, and the hold row names it",
+    async (state) => {
+      const s = withState(state);
+      const rows: DecisionRow[] = [];
+      const append = s.deps.appendRow;
+      s.deps.appendRow = async (r) => {
+        rows.push(r);
+        await append(r);
+      };
+      const d = await handlePull(s.deps, pull);
+      expect(d).toMatchObject({ stage: "merge", outcome: "hold" });
+      expect(rows.at(-1)).toMatchObject({ stage: "merge", outcome: "hold", reason: d.reason });
+      expect(d.reason).toContain(
+        state === undefined ? "absent" : state === "" ? "empty" : `"${state}"`,
+      );
+      expect(s.events.some((e) => e.startsWith("merge ") || e.startsWith("update "))).toBe(false);
+      expect(s.events).toContain("comment");
+    },
+  );
+  test("the bot's own thread.md pull request goes through the same gate", async () => {
+    const s = withState("behind");
+    s.deps.github.listFiles = async () => [
+      { path: "board/x/thread.md", status: "modified", sha: "b1" },
+    ];
+    const d = await handlePull(s.deps, { ...pull, author: "commons-bot" });
+    expect(d).toMatchObject({ stage: "update", outcome: "pass" });
+    expect(s.events.some((e) => e.startsWith("merge "))).toBe(false);
+    expect(s.events).toContain("update 7 a1b2c3d");
   });
 });
 

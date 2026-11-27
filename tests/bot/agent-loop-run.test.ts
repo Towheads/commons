@@ -10,6 +10,7 @@ import {
   comments,
   files,
   merge,
+  mergeState,
   merges,
   postComment,
   pulls,
@@ -60,6 +61,7 @@ async function cycle(thread: string, exchanges: Exchange[], rulebook = '{"altern
     ...baseline,
     comments(7, "comments-empty.json"),
     postComment(7),
+    mergeState(7),
     merge(7),
   ]);
   const env = { COMMONS_BOT_TOKEN: "x" };

@@ -22,6 +22,13 @@ export const postComment = (n: number) =>
   gh("POST", `/issues/${n}/comments`, 201, "comment-created.json");
 export const merge = (n: number, status = 200, name = "merge-ok.json") =>
   gh("PUT", `/pulls/${n}/merge`, status, name);
+/** The merge state the bot reads before a merge. */
+export const mergeState = (n: number, state: unknown = "clean"): Exchange => ({
+  method: "GET",
+  url: `${API}/pulls/${n}`,
+  status: 200,
+  json: { mergeable_state: state },
+});
 export const chat: Exchange = {
   method: "POST",
   url: "http://studio.tailnet:1234/v1/chat/completions",
@@ -44,13 +51,23 @@ export { gh };
  */
 export function withBaseline(exchanges: Exchange[]): Exchange[] {
   const own = new Set(exchanges.map((e) => `${e.method} ${e.url}`));
-  return [...exchanges, ...baseline.filter((b) => !own.has(`${b.method} ${b.url}`))];
+  const reads = [...baseline, ...stateReads(exchanges)];
+  return [...exchanges, ...reads.filter((b) => !own.has(`${b.method} ${b.url}`))];
+}
+
+/** The merge state read the bot makes before each merge a test scripts: `clean`, unless the test reads it itself. */
+function stateReads(exchanges: Exchange[]): Exchange[] {
+  return exchanges.flatMap((e) => {
+    const n = e.method === "PUT" ? /\/pulls\/(\d+)\/merge$/.exec(e.url)?.[1] : undefined;
+    return n === undefined ? [] : [mergeState(Number(n))];
+  });
 }
 
 /** The calls a test scripted, without the per-pass reads of `baseline` it did not ask for. */
 export function visible(all: Call[], exchanges: Exchange[]): Call[] {
   const same = (a: Call | Exchange, c: Call) => a.method === c.method && a.url === c.url;
-  return all.filter((c) => exchanges.some((e) => same(e, c)) || !baseline.some((b) => same(b, c)));
+  const hidden = [...baseline, ...stateReads(exchanges)];
+  return all.filter((c) => exchanges.some((e) => same(e, c)) || !hidden.some((b) => same(b, c)));
 }
 
 export const pass: Stage = async () => ({ outcome: "pass", reason: "ok" });

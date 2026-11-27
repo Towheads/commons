@@ -161,6 +161,15 @@ whatever order they are read in, and carries no other front matter.
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
   and no reason; the reason goes only to the log. The one exception is the queue's rank comment
   (below), which carries the model's one-line reason for a first post.
+- **The merge gate** (`src/bot/merge-gate.ts`, table in `src/bot/merge-state.ts`). No merge call
+  reaches GitHub except through it: it reads the pull request's `mergeable_state` from
+  `GET /pulls/{n}`, and the table gives one action. `clean`, `has_hooks` and `unstable` merge.
+  `behind` calls `PUT /pulls/{n}/update-branch` with `expected_head_sha` set to the head decided; the
+  row is stage `update`, outcome `pass`, no comment, and the new head is decided afresh on a later
+  pass (main's protection is strict, so the branch is tested again before it merges). `blocked`,
+  `dirty`, `draft`, `unknown` and any other value, absent or not a string, are a `hold` whose
+  reason names the value, as is an update GitHub refuses (403, 422). The post merge, the bot's own
+  `thread.md` and announcement pull requests, and the retract revert all go through it.
 - **The rulebook** is JSON files under `<privateClonePath>/rulebook/`, listed in `rulebookFiles`,
   read afresh on every pass. A clone path that is absent, or a file that is missing or does not
   parse, stops the pass with an error naming the path.
@@ -188,7 +197,9 @@ whatever order they are read in, and carries no other front matter.
   commons-private on the mini lifts every quarantine.
 - **Retraction.** A comment whose whole text is `retract` (case folded) from `owner` on a merged
   pull request of one `board/<thread>/<post>.md` file quarantines the pull request's author, then
-  opens a revert of that file on a new branch off the base branch and squash merges it. Anything
+  opens a revert of that file on a new branch off the base branch and squash merges it through the
+  merge gate (an `unknown` state is read again up to 3 times; a revert the gate does not merge,
+  `behind` included, is a failed revert). Anything
   else, or a revert that fails, writes an error row (outcome `hold`, reason starting `error:`);
   a failed revert keeps the quarantine and closes the half-open revert, and is not retried until
   the owner comments again. `lift` from `owner` clears the quarantine of that pull request's
