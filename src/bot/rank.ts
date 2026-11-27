@@ -9,10 +9,14 @@ export interface Post {
   posted?: string;
 }
 
+/** A post file: board/<thread>/<name>.md, never the thread's own thread.md. */
+const POST_PATH = /^board\/[^/]+\/(?!thread\.md$)[^/]+\.md$/;
+
+/** The text of the pull request's board post; empty when it has none, so no other file reaches the model. */
 export async function loadPost(gh: Github, p: PullSummary, warn: World["warn"]): Promise<Post> {
   try {
     const files = await gh.listFiles(p.number);
-    const f = files.find((x) => x.path.startsWith("board/") && x.path.endsWith(".md")) ?? files[0];
+    const f = files.find((x) => POST_PATH.test(x.path));
     if (f === undefined) return { pr: p.number, text: "" };
     const text = await gh.fileText(f.path, p.head);
     const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
