@@ -123,8 +123,11 @@ whatever order they are read in, and carries no other front matter.
   one surrounding code fence; anything else, a failed model call, a post over `maxChars`, or a
   pull request that is not only new `board/<thread>/<post>.md` files (a wiki edit, `thread.md`,
   an attachment, a rename, nothing) is a `hold`. A quarantine with no reasoning is still a
-  quarantine. With several posts the worst outcome wins: quarantine, then hold, then pass. The
-  reasoning goes only to the log; the quarantined pull request gets the rulebook's `notice`
+  quarantine. With several posts the worst outcome wins: quarantine, then hold, then pass. An
+  owner's wiki-only pull request (every file, and every renamed file's previous path, under
+  `wiki/`, the author the `owner` of `format.json`, compared case-insensitively) passes scan
+  unscanned, without a model call; a missing or malformed owner holds it as any wiki change is
+  held. The reasoning goes only to the log; the quarantined pull request gets the rulebook's `notice`
   under the marker `<!-- commons-bot:quarantined -->`, so it posts even after a hold comment.
   The rulebook file `rulebook/scan.json` is `{ "prompt": string, "patterns": string[],
   "notice": string, "maxChars": number }`, all required, and is listed in `rulebookFiles`; the
