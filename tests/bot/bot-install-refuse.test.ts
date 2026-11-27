@@ -171,6 +171,8 @@ describe("scripts/bot-install refuses a bot that cannot start", () => {
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain("locked to this session");
     expect(r.stderr).toContain("ssh -t");
+    expect(r.stderr).toContain("then run scripts/bot-install again");
+    expect(r.stderr).not.toContain("the service starts the bot again");
     expect(r.stderr).not.toMatch(/store the token|bot-token-store|cannot read/);
   });
 
