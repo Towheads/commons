@@ -40,6 +40,38 @@ describe("a post whose author has no approved post", () => {
   });
 });
 
+describe("the owner's wiki change", () => {
+  const owner = { "format.json": { owner: "Travis" } };
+  const by = (author: string, paths: { path: string; previous?: string }[], rulebook = owner) =>
+    holdWorld({ pulls: [{ number: 7, author }], files: { 7: paths }, rulebook, approved: [] });
+  const wiki = [{ path: "wiki/a/a.md" }, { path: "wiki/a/after.png" }];
+  test("passes with a reason naming it, and never reads or writes the approved list", async () => {
+    const w = by("travis", wiki);
+    writeFileSync(approvedPath(w.dirs.clone), "{");
+    const got = await hold(w.ctx(7));
+    expect(got).toMatchObject({ outcome: "pass" });
+    expect(readFileSync(approvedPath(w.dirs.clone), "utf8")).toBe("{");
+    expect(got.reason).toContain("owner's wiki change");
+  });
+  test("passes a wiki file renamed inside wiki/, the owner's login in any case", async () => {
+    const w = by("TRAVIS", [{ path: "wiki/b.md", previous: "wiki/a.md" }]);
+    expect((await hold(w.ctx(7))).outcome).toBe("pass");
+  });
+  test.each([
+    ["the owner's post", "travis", [{ path: "board/t/2026110700000Z-travis.md" }], owner],
+    ["a wiki file mixed with a post", "travis", [...wiki, { path: "board/t/x.md" }], owner],
+    ["a file moved out of wiki/", "travis", [{ path: "wiki/b.md", previous: "docs/a.md" }], owner],
+    ["a file outside wiki/", "travis", [{ path: "wikipedia/a.md" }], owner],
+    ["a member's wiki change", "ada", wiki, owner],
+    ["no files", "travis", [], owner],
+    ["a rulebook with no format.json", "travis", wiki, {}],
+    ["a rulebook with a malformed owner", "travis", wiki, { "format.json": { owner: 3 } }],
+  ])("still holds %s with no approved post", async (_n, author, paths, rulebook) => {
+    const w = by(author, paths, rulebook as typeof owner);
+    expect(await hold(w.ctx(7))).toEqual({ outcome: "hold", reason: "first-post" });
+  });
+});
+
 describe("the approve word", () => {
   test.each(["approve", "Approve", "APPROVE", " approve\n", "\tapprove  "])("%j counts", (b) => {
     expect(isApproveWord(b)).toBe(true);

@@ -1,5 +1,6 @@
 import type { Github } from "./github.ts";
 import { guardThreadFiles } from "./guard.ts";
+import { type GateResult, gatedMerge } from "./merge-gate.ts";
 import { errorText, runPipeline } from "./pipeline.ts";
 import { noticeOnce, recordState } from "./quarantine.ts";
 import { outOfScopePaths } from "./scope.ts";
@@ -135,25 +136,28 @@ async function quarantined(deps: HandleDeps, pull: PullSummary, row: RowOf): Pro
 
 async function merge(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<Decision> {
   const pass = { outcome: "pass", reason: `squash merging at ${pull.head}` } as const;
-  try {
-    await deps.appendRow(row("merge", pass));
-  } catch (e) {
-    return {
-      stage: "merge",
-      outcome: "hold",
-      reason: `decision log write failed: ${errorText(e)}`,
-    };
-  }
-  try {
-    await deps.github.squashMerge(pull.number, pull.head);
-    return { stage: "merge", ...pass };
-  } catch (e) {
-    const hold = { outcome: "hold", reason: `merge failed: ${errorText(e)}` } as const;
+  const held = async (reason: string): Promise<Decision> => {
+    const hold = { outcome: "hold", reason } as const;
     await deps
       .appendRow(row("merge", hold))
       .catch((x) => deps.warn(`log write failed: ${errorText(x)}`));
     return { stage: "merge", ...hold };
+  };
+  let result: GateResult;
+  try {
+    result = await gatedMerge(deps.github, pull.number, pull.head, {
+      beforeMerge: () =>
+        deps.appendRow(row("merge", pass)).catch((e) => {
+          throw new Error(`decision log write failed: ${errorText(e)}`);
+        }),
+    });
+  } catch (e) {
+    return held(`merge failed: ${errorText(e)}`);
   }
+  if (result.kind === "merged") return { stage: "merge", ...pass };
+  if (result.kind === "hold") return held(result.reason);
+  const update = { stage: "update", outcome: "pass", reason: result.reason } as const;
+  return logged(deps, row, update);
 }
 
 async function commentOnce(
