@@ -16,6 +16,14 @@ export const MERGE_STATES = {
   unknown: "hold",
 } as const satisfies Record<string, "merge" | "update" | "hold">;
 
+/** The held states that clear without anyone acting: CI still running, or GitHub still computing. */
+const WAITING_STATES: readonly string[] = ["blocked", "unknown"];
+
+/** Whether a merge state is one the bot only waits out: a later pass merges it, no person acts. */
+export function isWaitingState(state: unknown): boolean {
+  return typeof state === "string" && WAITING_STATES.includes(state);
+}
+
 const HOLD_WHY: Record<string, string> = {
   blocked: "a required check or review is not met",
   dirty: "the branch conflicts with its base",
