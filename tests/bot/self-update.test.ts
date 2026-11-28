@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { startBot } from "../../src/bot/main.ts";
-import { checkForUpdate, createSelfUpdate, headCommit } from "../../src/bot/self-update.ts";
+import { checkForUpdate, createSelfUpdate, headCommit, type Git } from "../../src/bot/self-update.ts";
 import { botDirs, sampleConfig } from "../helpers/bot.ts";
 import { cleanup, commit, sh, write } from "../helpers/repo.ts";
 import { fleet, head } from "../helpers/self-update.ts";
@@ -114,7 +114,7 @@ describe("checkForUpdate when origin/main is not ahead", () => {
 });
 
 describe("createSelfUpdate", () => {
-  test("logs a skip once per distinct reason, and again after a look that finds nothing to skip", () => {
+  test("logs a skip once per distinct reason, then the update", () => {
     const f = fleet();
     const lines: string[] = [];
     const update = createSelfUpdate(f.clone, f.started, (l) => lines.push(l));
@@ -127,6 +127,30 @@ describe("createSelfUpdate", () => {
     expect(update()).toBe(true);
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain(head(f.clone));
+  });
+
+  test("logs the same skip reason again after a look that finds nothing to skip", () => {
+    const sha = "a".repeat(40);
+    let fetchOk = false;
+    const git: Git = (_cwd, args) => {
+      if (args[0] === "fetch") {
+        return fetchOk ? { status: 0, out: "", error: "" } : { status: 1, out: "", error: "offline" };
+      }
+      if (args[0] === "rev-parse") return { status: 0, out: sha, error: "" };
+      return { status: 0, out: "", error: "" }; // merge-base --is-ancestor: origin/main is not ahead
+    };
+    const lines: string[] = [];
+    const update = createSelfUpdate("/unused", sha, (l) => lines.push(l), git);
+    expect([update(), update()]).toEqual([false, false]);
+    expect(lines).toHaveLength(1);
+    fetchOk = true;
+    expect(update()).toBe(false);
+    expect(lines).toHaveLength(1);
+    fetchOk = false;
+    expect(update()).toBe(false);
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toBe(lines[0]);
+    expect(lines[1]).toContain("offline");
   });
 
   test("logs nothing and returns false when origin/main is not ahead", () => {
