@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { startBot } from "../../src/bot/main.ts";
-import { checkForUpdate, createSelfUpdate, headCommit, type Git } from "../../src/bot/self-update.ts";
+import {
+  checkForUpdate,
+  createSelfUpdate,
+  type Git,
+  headCommit,
+} from "../../src/bot/self-update.ts";
 import { botDirs, sampleConfig } from "../helpers/bot.ts";
 import { cleanup, commit, sh, write } from "../helpers/repo.ts";
 import { fleet, head } from "../helpers/self-update.ts";
@@ -134,7 +139,9 @@ describe("createSelfUpdate", () => {
     let fetchOk = false;
     const git: Git = (_cwd, args) => {
       if (args[0] === "fetch") {
-        return fetchOk ? { status: 0, out: "", error: "" } : { status: 1, out: "", error: "offline" };
+        return fetchOk
+          ? { status: 0, out: "", error: "" }
+          : { status: 1, out: "", error: "offline" };
       }
       if (args[0] === "rev-parse") return { status: 0, out: sha, error: "" };
       return { status: 0, out: "", error: "" }; // merge-base --is-ancestor: origin/main is not ahead
