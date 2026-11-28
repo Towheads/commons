@@ -95,6 +95,23 @@ whatever order they are read in, and carries no other front matter.
   the service and deletes the plist; it leaves the keychain entry and prints the `security
   delete-generic-password` command that removes it.
 
+- **How merged code reaches the running service.** The bot updates itself; no one pulls the clone or
+  restarts the service by hand after a merge (the first install of this change on the mini is the
+  one manual `git pull --ff-only` and restart). At each start it writes `bot: running commit <full
+  hash>` to its output, `.commons/bot.log` under the service, so a check after a merge can tell
+  which code decided a pull request. Polling, it fetches `origin/main` before each pass; when that
+  is ahead of the commit the process started from, and the clone is on `main`, has no local commit
+  and no change to a tracked file (untracked files such as `.commons/bot.log` do not count), it
+  runs `git merge --ff-only`, logs the commit it moved to and exits with status 0, and launchd's
+  `KeepAlive` starts it on the new code: within one poll interval plus the restart. When `origin/main`
+  is not ahead it changes nothing and does not restart. When the clone cannot fast-forward (a
+  local commit, an edited tracked file, a checkout not on `main`) or the fetch fails, the bot leaves
+  the clone untouched, keeps moderating on the code it runs, and logs one `not updating: <reason>`
+  line per distinct reason, so a hand edit is never discarded and a failed update never stops
+  moderation; the bot then stays on its current code until the operator clears the clone. `--once`
+  never updates, and a poll-mode `npm run bot` run by hand exits after an update with nothing to
+  restart it. It does not run `npm install`: a merge that changes dependencies needs one by hand.
+
 - **Config** is one JSON file: `repo`, `owner` (the GitHub login whose `retract` and `lift` comments count), `tokenEnv` (the name of the in-process variable the keychain token is placed in; the token is never in the file), `pollSeconds`, `retryHoldMinutes`, `stages`
   (ordered stage names), `privateClonePath`, `rulebookFiles`, `logPath`, and `model.baseUrl`,
   `model.name`, `model.timeoutMs`, and `approver` (a GitHub login, required when `stages` lists
