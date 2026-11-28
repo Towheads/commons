@@ -71,6 +71,20 @@ describe("the held comment", () => {
     expect(s.merges).toEqual([9]);
     expect(s.comments).toEqual([]);
   });
+  test.each(["blocked", "unknown"])(
+    "is not posted for the bot's own thread.md pull request held on state %s",
+    async (state) => {
+      const s = setup([state]);
+      s.deps.github = stubGithub({
+        ...s.deps.github,
+        listFiles: async () => [{ path: "board/hello/thread.md", status: "modified", sha: "b1" }],
+      });
+      const d = await handlePull(s.deps, { ...pull, author: "commons-bot" });
+      expect(d).toMatchObject({ stage: "merge", outcome: "hold" });
+      expect(s.rows.map((r) => r.stage)).toEqual(["derived", "merge"]);
+      expect(s.comments).toEqual([]);
+    },
+  );
   test.each([
     ["dirty", "dirty"],
     ["draft", "draft"],
