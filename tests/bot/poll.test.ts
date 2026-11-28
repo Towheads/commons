@@ -148,3 +148,28 @@ describe("a pull request that is behind main, over two passes", () => {
     ]);
   });
 });
+
+describe("watch with a self-update step", () => {
+  test("ends before any pass when the step says newer code is in place", async () => {
+    const { deps, sleep, state, stop } = setup(1);
+    const ended = await watch(deps, sleep, stop, () => true);
+    expect(ended).toBe("updated");
+    expect(state.passes).toBe(0);
+    expect(state.sleeps).toEqual([]);
+  });
+
+  test("asks before each pass, and ends at the first yes with the earlier passes done", async () => {
+    const { deps, sleep, state, stop } = setup(5);
+    let asks = 0;
+    const ended = await watch(deps, sleep, stop, () => ++asks === 3);
+    expect(ended).toBe("updated");
+    expect(state.passes).toBe(2);
+    expect(state.sleeps).toEqual([60_000, 60_000]);
+  });
+
+  test("keeps polling when the step never says yes", async () => {
+    const { deps, sleep, state, stop } = setup(2);
+    expect(await watch(deps, sleep, stop, () => false)).toBe("stopped");
+    expect(state.passes).toBe(2);
+  });
+});
