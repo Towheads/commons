@@ -24,7 +24,7 @@ function setup(states: unknown[], stages: NamedStage[] = [pass]) {
     clonePath: "/nonexistent-clone",
     env: { privateClonePath: "/nonexistent-clone", approver: undefined, rows: async () => [] },
     github: stubGithub({
-      listFiles: async () => [{ path: POST }],
+      listFiles: async () => [{ path: POST, status: "added", sha: "b1" }],
       hasComment: async (_pr, marker) => comments.some((c) => c.includes(marker)),
       comment: async (_pr, body) => {
         comments.push(body);
