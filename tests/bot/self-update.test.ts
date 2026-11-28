@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { startBot } from "../../src/bot/main.ts";
@@ -179,6 +180,18 @@ describe("startBot", () => {
     const r = await start(f.clone, ["--once"]);
     expect(r.lines).toContain(`bot: running commit ${f.started}`);
     expect(f.started).toHaveLength(40);
+  });
+
+  test("a clone whose HEAD cannot be read logs that the running commit is unknown and starts anyway", async () => {
+    const notGit = mkdtempSync(join(tmpdir(), "not-a-clone-"));
+    try {
+      const r = await start(notGit, ["--once"]);
+      expect(r.lines).toContain("bot: running commit unknown: the clone's HEAD cannot be read");
+      expect(r.lines).not.toContain("bot: running commit null");
+      expect(r.exits).toEqual([]);
+    } finally {
+      rmSync(notGit, { recursive: true, force: true });
+    }
   });
 
   test("polling with origin/main one commit ahead, fast-forwards the clone and ends with status 0 before any pass", async () => {
