@@ -37,8 +37,7 @@ export async function gatedMerge(
     state = await github.mergeState(pr);
   }
   const action = mergeAction(state);
-  if (action.kind === "hold")
-    return isWaitingState(state) ? { ...action, waiting: true } : action;
+  if (action.kind === "hold") return isWaitingState(state) ? { ...action, waiting: true } : action;
   if (action.kind === "update" && options.update === false)
     return { kind: "hold", reason: 'merge state "behind": the branch is behind its base' };
   if (action.kind === "update") {

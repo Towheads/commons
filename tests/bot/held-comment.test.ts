@@ -117,12 +117,16 @@ describe("the held comment", () => {
     expect(s.comments[0]).toContain(HELD);
     expect(s.merges).toEqual([]);
   });
-  test("still posts once for a later real hold after a quiet blocked pass", async () => {
+  test("is posted exactly once over two passes of the first-post hold stage that follow a quiet blocked pass", async () => {
     const s = setup(["blocked"]);
     await handlePull(s.deps, pull);
+    expect(s.comments).toEqual([]);
     s.deps.stages = [pass, firstPostHold];
-    await handlePull(s.deps, pull);
-    await handlePull(s.deps, pull);
+    const a = await handlePull(s.deps, pull);
+    const b = await handlePull(s.deps, pull);
+    expect(a).toMatchObject({ stage: "hold", outcome: "hold" });
+    expect(b).toMatchObject({ stage: "hold", outcome: "hold" });
     expect(s.comments).toHaveLength(1);
+    expect(s.comments[0]).toContain(HELD);
   });
 });
