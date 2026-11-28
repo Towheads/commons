@@ -163,7 +163,13 @@ whatever order they are read in, and carries no other front matter.
 - **Merge.** When every stage passes the bot squash merges through the GitHub API, pinned to the
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
   and no reason; the reason goes only to the log. The one exception is the queue's rank comment
-  (below), which carries the model's one-line reason for a first post.
+  (below), which carries the model's one-line reason for a first post. The generic comment is the
+  held comment (marker `<!-- commons-bot:held -->`, posted once per pull request): every hold or
+  reject from a stage, the scope and guard checks, and every merge-stage hold posts it except a
+  merge-gate hold for `blocked` or `unknown`, which posts none. Those two clear without anyone
+  acting (CI still running, GitHub still computing), the next pass merges the post, and the held
+  comment stays free for a later hold that does need a person. `dirty`, `draft`, an unrecognised
+  state, a refused update, a failed merge call and a failed log write still post it.
 - **The merge gate** (`src/bot/merge-gate.ts`, table in `src/bot/merge-state.ts`). No merge call
   reaches GitHub except through it: it reads the pull request's `mergeable_state` from
   `GET /pulls/{n}`, and the table gives one action. `clean`, `has_hooks` and `unstable` merge.

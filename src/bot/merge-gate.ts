@@ -1,12 +1,12 @@
 import type { Github } from "./github.ts";
-import { mergeAction } from "./merge-state.ts";
+import { isWaitingState, mergeAction } from "./merge-state.ts";
 import { errorText } from "./pipeline.ts";
 
 /** What the gate did: merged the pull request, updated its branch, or held it. */
 export type GateResult =
   | { kind: "merged" }
   | { kind: "updated"; reason: string }
-  | { kind: "hold"; reason: string };
+  | { kind: "hold"; reason: string; waiting?: true };
 
 export interface GateOptions {
   /** Runs once the state allows the merge, just before the merge call; a throw there holds, unmerged. */
@@ -22,6 +22,7 @@ export interface GateOptions {
 /**
  * The only way the bot merges a pull request: reads its merge state, asks the table, then merges,
  * updates the branch at the head the caller decided, or holds with a reason that names the state.
+ * A hold for a state that clears on its own (see `isWaitingState`) carries `waiting: true`.
  * A merge call that GitHub refuses throws; the caller reports it.
  */
 export async function gatedMerge(
@@ -36,7 +37,8 @@ export async function gatedMerge(
     state = await github.mergeState(pr);
   }
   const action = mergeAction(state);
-  if (action.kind === "hold") return action;
+  if (action.kind === "hold")
+    return isWaitingState(state) ? { ...action, waiting: true } : action;
   if (action.kind === "update" && options.update === false)
     return { kind: "hold", reason: 'merge state "behind": the branch is behind its base' };
   if (action.kind === "update") {

@@ -97,3 +97,18 @@ describe("the merge gate", () => {
     expect((await gatedMerge(c.github, 4, "h1", opts)).kind).toBe("hold");
   });
 });
+
+describe("the merge gate's waiting flag", () => {
+  test.each([
+    ["blocked", true],
+    ["unknown", true],
+    ["dirty", false],
+    ["draft", false],
+    ["mystery", false],
+    [undefined, false],
+  ])("on a hold for state %j is %j", async (state, waiting) => {
+    const r = await gatedMerge(setup([state]).github, 4, "h1");
+    expect(r.kind).toBe("hold");
+    expect("waiting" in r && r.waiting === true).toBe(waiting);
+  });
+});
