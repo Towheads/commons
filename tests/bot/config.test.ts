@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -98,10 +98,43 @@ describe("resolveStages", () => {
     expect(() => resolveStages([name], { a: ok })).toThrow(/unknown stage/);
   });
   test("the shipped registry holds the landed stages, and a stage not in it cannot start", () => {
+    // decision #4: moderation is minimal and built in stages: the registry holds only the stages landed so far, and a stage not in it cannot start.
     expect(Object.keys(stageRegistry)).toEqual(["format", "scan", "agent-loop", "hold"]);
     expect(
       resolveStages(["format", "scan", "agent-loop", "hold"], stageRegistry).map((s) => s.name),
     ).toEqual(["format", "scan", "agent-loop", "hold"]);
     expect(() => resolveStages(["friction"], stageRegistry)).toThrow(/unknown stage/);
+  });
+});
+
+describe("bot.config.example.json", () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const exampleText = read("../../bot.config.example.json");
+  const example = JSON.parse(exampleText) as Record<string, unknown>;
+  /** The key names parseConfig reads: str/positive/positiveInt/strings calls and o["..."] reads. */
+  const parserSource = read("../../src/bot/config.ts");
+  const keysRead = (pattern: RegExp) =>
+    new Set([...parserSource.matchAll(pattern)].map((m) => m[1] as string));
+  const modelKeys = keysRead(/(?:str|positive|positiveInt)\(m, "(\w+)"/g);
+  const topKeys = new Set([
+    ...keysRead(/(?:str|positive|positiveInt|strings)\(o, "(\w+)"/g),
+    ...keysRead(/\bo\["(\w+)"\]/g),
+  ]);
+  for (const k of keysRead(/\bm\["(\w+)"\]/g)) modelKeys.add(k);
+
+  test("loads with parseConfig, and every stage in it is in the registry", () => {
+    const cfg = parseConfig(exampleText);
+    expect(cfg.stages).toEqual(["format", "scan", "agent-loop", "hold"]);
+    expect(resolveStages(cfg.stages, stageRegistry).map((s) => s.name)).toEqual(cfg.stages);
+  });
+  test("holds every key parseConfig reads, top level and under model, and no other", () => {
+    expect(topKeys.size).toBeGreaterThan(10);
+    expect(modelKeys.size).toBeGreaterThanOrEqual(4);
+    const { model, ...top } = example;
+    expect(new Set(Object.keys(top))).toEqual(new Set([...topKeys].filter((k) => k !== "model")));
+    expect(new Set(Object.keys(model as object))).toEqual(modelKeys);
+  });
+  test("holds no token and no real host path", () => {
+    expect(exampleText).not.toMatch(/\/(?:Users|home)\/|gh[pousr]_|github_pat_/);
   });
 });

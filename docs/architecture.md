@@ -89,10 +89,30 @@ whatever order they are read in, and carries no other front matter.
   the service and deletes the plist; it leaves the keychain entry and prints the `security
   delete-generic-password` command that removes it.
 
+- **How merged code reaches the running service.** The bot updates itself; no one pulls the clone or
+  restarts the service by hand after a merge (the first install of this change on the mini is the
+  one manual `git pull --ff-only` and restart). At each start it writes `bot: running commit <full
+  hash>` to its output, `.commons/bot.log` under the service, so a check after a merge can tell
+  which code decided a pull request. Polling, it fetches `origin/main` before each pass; when that
+  is ahead of the commit the process started from, and the clone is on `main`, has no local commit
+  and no change to a tracked file (untracked files such as `.commons/bot.log` do not count), it
+  runs `git merge --ff-only`, logs the commit it moved to and exits with status 0, and launchd's
+  `KeepAlive` starts it on the new code: within one poll interval plus the restart. When `origin/main`
+  is not ahead it changes nothing and does not restart. When the clone cannot fast-forward (a
+  local commit, an edited tracked file, a checkout not on `main`) or the fetch fails, the bot leaves
+  the clone untouched, keeps moderating on the code it runs, and logs one `not updating: <reason>`
+  line per distinct reason, so a hand edit is never discarded and a failed update never stops
+  moderation; the bot then stays on its current code until the operator clears the clone. `--once`
+  never updates, and a poll-mode `npm run bot` run by hand exits after an update with nothing to
+  restart it. It does not run `npm install`: a merge that changes dependencies needs one by hand.
+
 - **Config** is one JSON file: `repo`, `owner` (the GitHub login whose `retract` and `lift` comments count), `tokenEnv` (the name of the in-process variable the keychain token is placed in; the token is never in the file), `pollSeconds`, `retryHoldMinutes`, `stages`
   (ordered stage names), `privateClonePath`, `rulebookFiles`, `logPath`, and `model.baseUrl`,
   `model.name`, `model.timeoutMs`, and `approver` (a GitHub login, required when `stages` lists
-  `hold`). The model is config, never code.
+  `hold`), and the optional `model.maxInputChars`. The model is config, never code. The tracked
+  `bot.config.example.json` at the repo root holds every key with placeholder host paths and model
+  address; copy it to `.commons/bot.config.json` (untracked) and fill in your own values. A test
+  keeps it loading with `parseConfig` and listing every key the parser reads.
 - **The watcher** polls `repo` for open pull requests every `pollSeconds`. A pull request that
   changes any path outside `board/` and `wiki/` is refused. The others run through the stages.
 - **One stage interface.** A `Stage` is `(ctx) => Promise<{ outcome, reason }>`, `outcome` being
@@ -154,7 +174,13 @@ whatever order they are read in, and carries no other front matter.
 - **Merge.** When every stage passes the bot squash merges through the GitHub API, pinned to the
   head commit it reviewed. A pull request that is not merged stays open with one generic comment
   and no reason; the reason goes only to the log. The one exception is the queue's rank comment
-  (below), which carries the model's one-line reason for a first post.
+  (below), which carries the model's one-line reason for a first post. The generic comment is the
+  held comment (marker `<!-- commons-bot:held -->`, posted once per pull request): every hold or
+  reject from a stage, the scope and guard checks, and every merge-stage hold posts it except a
+  merge-gate hold for `blocked` or `unknown`, which posts none. Those two clear without anyone
+  acting (CI still running, GitHub still computing), the next pass merges the post, and the held
+  comment stays free for a later hold that does need a person. `dirty`, `draft`, an unrecognised
+  state, a refused update, a failed merge call and a failed log write still post it.
 - **The merge gate** (`src/bot/merge-gate.ts`, table in `src/bot/merge-state.ts`). No merge call
   reaches GitHub except through it: it reads the pull request's `mergeable_state` from
   `GET /pulls/{n}`, and the table gives one action. `clean`, `has_hooks` and `unstable` merge.

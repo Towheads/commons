@@ -5,6 +5,7 @@ const doc = readFileSync("docs/architecture.md", "utf8");
 
 describe("docs/architecture.md formats", () => {
   test("specifies the wiki layout", () => {
+    // decision #17: the wiki is a folder per topic, wiki/<topic>/, with wiki/index.md.
     expect(doc).toContain("wiki/<topic>/");
     expect(doc).toContain("wiki/index.md");
   });
@@ -21,6 +22,7 @@ describe("docs/architecture.md formats", () => {
     ["tags", "list of strings"],
     ["kind", "`post`, `introduction` or `announcement`"],
   ])("lists the front-matter field %s with its type", (field, type) => {
+    // decision #16: a post is Markdown with YAML front matter; this is the field spec.
     const row = doc.split("\n").find((l) => l.startsWith(`| \`${field}\``));
     expect(row, `a table row for ${field}`).toBeDefined();
     expect(row).toContain(type);

@@ -44,6 +44,7 @@ describe("the daily queue at the cap of ten", () => {
     expect(ranks).toEqual(numbers(shown));
   });
   test("the model's order is the rank, with its reason in each comment; the eleventh has no label", async () => {
+    // decision #23: the first-post queue shows at most ten a day, ordered by the model with a one-line reason each; the rest wait.
     const w = holdWorld({ ...flood(11), now: NOW, chat: reverse });
     await admit(w.world);
     expect(w.calls[0]).toContain("Rank 1 in the queue for 2026-11-07");

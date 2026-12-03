@@ -61,6 +61,7 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
   const outside = outOfScopePaths(files);
   const guard = guardThreadFiles(files, pull.author, deps.botLogin);
   let decision: Decision;
+  let waiting = false;
   if (outside.length > 0) {
     const reason = `paths outside board/ and wiki/: ${outside.join(", ")}`;
     decision = await logged(deps, row, { stage: "scope", outcome: "reject", reason });
@@ -73,7 +74,7 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
       reason: "the bot's own thread.md; stages skipped",
     } as const;
     decision = await logged(deps, row, skip);
-    if (decision.outcome === "pass") decision = await merge(deps, pull, row);
+    if (decision.outcome === "pass") ({ decision, waiting } = await merge(deps, pull, row));
   } else {
     const gh = deps.github;
     const world: StageRead = {
@@ -97,12 +98,12 @@ export async function handlePull(deps: HandleDeps, pull: PullSummary): Promise<D
       },
       deps,
     );
-    if (decision.outcome === "pass") decision = await merge(deps, pull, row);
+    if (decision.outcome === "pass") ({ decision, waiting } = await merge(deps, pull, row));
   }
   const notice = decision.outcome === "quarantine" ? quarantineNotice(deps.rulebook) : undefined;
   if (notice !== undefined)
     await commentOnce(deps, pull.number, QUARANTINE_MARKER, `${QUARANTINE_MARKER}\n${notice}`);
-  else if (decision.outcome !== "pass")
+  else if (decision.outcome !== "pass" && !waiting)
     await commentOnce(deps, pull.number, HELD_MARKER, HELD_COMMENT);
   return decision;
 }
@@ -134,14 +135,20 @@ async function quarantined(deps: HandleDeps, pull: PullSummary, row: RowOf): Pro
   return decision;
 }
 
-async function merge(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<Decision> {
+/** The merge stage's decision, and whether it only waits on CI or GitHub, so no comment is due. */
+interface MergeOutcome {
+  decision: Decision;
+  waiting: boolean;
+}
+
+async function merge(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<MergeOutcome> {
   const pass = { outcome: "pass", reason: `squash merging at ${pull.head}` } as const;
-  const held = async (reason: string): Promise<Decision> => {
+  const held = async (reason: string, waiting = false): Promise<MergeOutcome> => {
     const hold = { outcome: "hold", reason } as const;
     await deps
       .appendRow(row("merge", hold))
       .catch((x) => deps.warn(`log write failed: ${errorText(x)}`));
-    return { stage: "merge", ...hold };
+    return { decision: { stage: "merge", ...hold }, waiting };
   };
   let result: GateResult;
   try {
@@ -154,10 +161,10 @@ async function merge(deps: HandleDeps, pull: PullSummary, row: RowOf): Promise<D
   } catch (e) {
     return held(`merge failed: ${errorText(e)}`);
   }
-  if (result.kind === "merged") return { stage: "merge", ...pass };
-  if (result.kind === "hold") return held(result.reason);
+  if (result.kind === "merged") return { decision: { stage: "merge", ...pass }, waiting: false };
+  if (result.kind === "hold") return held(result.reason, result.waiting === true);
   const update = { stage: "update", outcome: "pass", reason: result.reason } as const;
-  return logged(deps, row, update);
+  return { decision: await logged(deps, row, update), waiting: false };
 }
 
 async function commentOnce(

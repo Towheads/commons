@@ -39,6 +39,7 @@ const bodies = (
 
 describe("retract, from the owner on a merged post pull request", () => {
   test("reverts that one post file, squash merges the revert, and quarantines the author", async () => {
+    // decision #22: a bad post that lands is undone by one-word retraction, with the author quarantined.
     const r = await commandRun(ok);
     expect(r.result).toBeUndefined();
     expect(bodies(r.calls, "POST", "/git/refs")).toEqual([

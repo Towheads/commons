@@ -111,6 +111,7 @@ describe("what the public comment may say", () => {
     expect(comments(w.calls)[0]).toContain(`Reason: ${"r".repeat(200)}… (+50 chars)`);
   });
   test("names a duplicate only when it is another held post", async () => {
+    // decision #23: near-duplicates in the first-post queue are marked.
     const chat = async () =>
       JSON.stringify({
         ranking: [

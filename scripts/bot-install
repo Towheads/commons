@@ -1,6 +1,9 @@
 #!/bin/sh
 # Installs the Commons merge bot on this Mac as a kept-running service. Usage: scripts/bot-install --config <path>
 #
+# The config is a JSON file you make first: copy bot.config.example.json (at the repo root) to
+# .commons/bot.config.json and fill in your own repo, paths and model address.
+#
 # Network calls: none by this script. The bot it installs calls the GitHub API for the config's
 # `repo` (api.github.com, with your token) every `pollSeconds`, and the model at the config's
 # `model.baseUrl`.

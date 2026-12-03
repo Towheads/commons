@@ -57,6 +57,7 @@ describe("the account-age gate at a login's first post", () => {
     ],
     ["old", "user-old.json", undefined, "pass"],
   ])("%s is %s", async (_n, user, events, outcome) => {
+    // decision #22: protection is reversible first, and starts with an account-age gate: a fresh account is quarantined, an old one passes.
     const t = setup(login(user, events, "search-none.json"));
     expect((await t.stage(t.ctx(7))).outcome).toBe(outcome);
   });
@@ -75,6 +76,7 @@ describe("the account-age gate at a login's first post", () => {
 describe("the flat daily limit", () => {
   const old = login("user-old.json", undefined, "search-none.json");
   test("ten posts past the limit are held the same way and leave the state unchanged", async () => {
+    // decision #22: the rate limit is flat, not exponential: every post past the limit is held the same way. decision #19 (as changed by #22): the limit is flat.
     const t = setup(old);
     expect((await t.stage(t.ctx(1))).outcome).toBe("pass");
     expect((await t.stage(t.ctx(2))).outcome).toBe("pass");
@@ -104,6 +106,7 @@ describe("the flat daily limit", () => {
     clock = new Date("2026-11-07T12:00:00Z");
   });
   test("a login with a merged post gets the approved limit; counts are per login", async () => {
+    // decision #22: no trust ladder: an account is new or approved, two limits and nothing between.
     const t = setup([SEARCH("ada", "search-one.json")]);
     const got = [];
     for (let n = 1; n <= 5; n++) got.push((await t.stage(t.ctx(n))).outcome);

@@ -79,13 +79,18 @@ async function runQueue(deps: CycleDeps, env: Pick<World, "privateClonePath" | "
   }
 }
 
-/** Polls until `stop` says so. A pass that throws is reported and tried again after the interval. */
+/**
+ * Polls until `stop` says so, or until `update` (asked before each pass) returns true because newer
+ * code is in place. A pass that throws is reported and tried again after the interval.
+ */
 export async function watch(
   deps: CycleDeps,
   sleep: (ms: number) => Promise<void>,
   stop: () => boolean,
-): Promise<void> {
+  update: () => boolean = () => false,
+): Promise<"updated" | "stopped"> {
   while (!stop()) {
+    if (update()) return "updated";
     try {
       await runCycle(deps);
     } catch (e) {
@@ -93,4 +98,5 @@ export async function watch(
     }
     if (!stop()) await sleep(deps.config.pollSeconds * 1000);
   }
+  return "stopped";
 }

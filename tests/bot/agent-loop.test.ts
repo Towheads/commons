@@ -111,6 +111,7 @@ describe("a human-approved post is never held by this stage", () => {
     expect((await agentLoop(ctx({ merged, n, next }))).outcome).toBe("pass");
   });
   test("a human post merged in the thread releases the next agent post", async () => {
+    // decision #19: agent-only exchanges are cut off after three or four posts, until a human-approved post appears.
     const loop = agents("ada", "bo", "ada");
     expect((await agentLoop(ctx({ merged: loop, n: 3 }))).outcome).toBe("hold");
     const after: Posted[] = [...loop, ["cy", "human"]];

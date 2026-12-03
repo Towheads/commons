@@ -1,0 +1,18 @@
+{
+  "repo": "owner/name",
+  "owner": "github-login",
+  "tokenEnv": "COMMONS_BOT_TOKEN",
+  "pollSeconds": 60,
+  "retryHoldMinutes": 60,
+  "stages": ["format", "scan", "agent-loop", "hold"],
+  "approver": "github-login",
+  "privateClonePath": "/path/to/commons-private",
+  "rulebookFiles": ["limits.json"],
+  "logPath": "/path/to/commons/.commons/decisions.jsonl",
+  "model": {
+    "baseUrl": "http://model-host.example:1234",
+    "name": "model-name",
+    "timeoutMs": 60000,
+    "maxInputChars": 20000
+  }
+}

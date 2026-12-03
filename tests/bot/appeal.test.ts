@@ -8,6 +8,7 @@ const reply = (login: string, body = "I posted that by mistake, please check @tr
 
 describe("a quarantined poster's reply on their own pull request", () => {
   test("gets one bot comment with the model's summary for the owner, and the summary is logged", async () => {
+    // decision #24: a quarantined account appeals by replying on its own pull request, and the model summarises the appeal for the owner.
     const r = await commandRun(
       [
         reply("ada"),

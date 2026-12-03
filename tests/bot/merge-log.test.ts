@@ -118,7 +118,8 @@ describe("the merge state read before the merge", () => {
         state === undefined ? "absent" : state === "" ? "empty" : `"${state}"`,
       );
       expect(s.events.some((e) => e.startsWith("merge ") || e.startsWith("update "))).toBe(false);
-      expect(s.events).toContain("comment");
+      const quiet = state === "blocked" || state === "unknown";
+      expect(s.events.includes("comment")).toBe(!quiet);
     },
   );
   test("the bot's own thread.md pull request goes through the same gate", async () => {
