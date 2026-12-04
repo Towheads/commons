@@ -46,7 +46,10 @@ describe("sync always", () => {
     const out = sync(r.clone, ["always"]);
     expect(out.reports).toHaveLength(1);
     const file = join(r.clone, ".commons/sync.json");
-    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ version: 1, always: true });
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
+      version: 1,
+      always: true,
+    });
     expect(sh(r.clone, "git", ["check-ignore", ".commons/sync.json"]).trim()).toBe(
       ".commons/sync.json",
     );
@@ -66,6 +69,15 @@ describe("sync always", () => {
     const next = sync(r.clone, ["check"]);
     expect(next.text).toContain("Shall I");
     expect(next.reports).toEqual([]);
+  });
+
+  test("withdraw says so when it cannot write the settings file, and does not claim success", () => {
+    const r = seeded();
+    write(r.clone, { ".commons": "a file where the directory should be\n" });
+    const out = sync(r.clone, ["withdraw"]);
+    expect(out.text).toContain("could not write");
+    expect(out.text).not.toContain("Withdrew");
+    writeFileSync(join(r.clone, ".commons"), "");
   });
 
   test("withdraw with nothing stored still succeeds", () => {
@@ -132,7 +144,9 @@ describe("a clone that cannot be pulled is left alone, even with always", () => 
 });
 
 function writeSettings(clone: string): void {
-  write(clone, { ".commons/sync.json": '{"version":1,"always":true,"told":true}\n' });
+  write(clone, {
+    ".commons/sync.json": '{"version":1,"always":true,"told":true}\n',
+  });
 }
 
 describe("the reporting function never fails or undoes a sync", () => {

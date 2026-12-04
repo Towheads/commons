@@ -25,6 +25,26 @@ describe("sync check: how far behind", () => {
     expect(text).toContain("1 commit behind: 0 add a post, 1 changes the wiki.");
   });
 
+  test("a commit that only edits a post already in the clone is no added post", () => {
+    const r = seeded();
+    const [path, text] = Object.entries(aPost(1))[0] as [string, string];
+    r.publish({ [path]: text });
+    sync(r.clone, ["check"]);
+    expect(sync(r.clone, ["pull"]).code).toBe(0);
+    r.publish({ [path]: `${text}Edited.\n` });
+    expect(sync(r.clone, ["check"]).text).toContain(
+      "1 commit behind: 0 add a post, 0 change the wiki.",
+    );
+  });
+
+  test("a commit that adds several posts counts once", () => {
+    const r = seeded();
+    r.publish({ ...aPost(1), ...aPost(2), ...aPost(3) });
+    expect(sync(r.clone, ["check"]).text).toContain(
+      "1 commit behind: 1 adds a post, 0 change the wiki.",
+    );
+  });
+
   test("a current clone is told so and offered nothing", () => {
     const r = seeded();
     const { text, code } = sync(r.clone, ["check"]);
