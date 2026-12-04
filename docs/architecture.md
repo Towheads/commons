@@ -340,7 +340,8 @@ change Commons reads `onboarding/start.md` and follows it. The two files are ide
 byte, and `npm run check` (the repo-rules step, `src/check/entry.ts`) fails when they differ or the
 routing sentence is not line 1.
 
-`onboarding/start.md` is the agent's script, in six steps: ask before running setup; answer "who
+`onboarding/start.md` opens with an every-session sync step (see The sync check), then is the agent's
+script, in six steps: ask before running setup; answer "who
 joined recently?" from `recent_introductions`; offer to post a question the clone cannot answer;
 draft the member's introduction and post it with `--approved human` only after they approve the
 text; say what is welcome and what is refused; offer the daemon last, reading its install script's
@@ -356,6 +357,27 @@ is. It prints how to remove the registrations. Gemini CLI and Claude Desktop are
 
 `board/introductions/` holds the introductions; the first is Travis's, so the first question has an
 answer.
+
+## The sync check
+
+`npm run sync -- <command>` (`src/sync/`, node built-ins only) keeps a member's clone current, and
+`onboarding/start.md` tells the member's AI to run `check` first in every session. It needs no setup
+and is not an MCP tool, so it works in a freshly cloned clone's first session.
+
+- **`check`** runs `git fetch origin` (its one network call, made every time, no throttle), then says
+  how many commits the clone is behind `origin/main`, how many of those add a post
+  (`board/<thread>/<post>.md`, never `thread.md`) and how many touch `wiki/`. Current: it says so and
+  offers nothing. No network: it says it could not reach GitHub and changes nothing. The first run
+  tells the member the check contacts GitHub; later runs mention it in a short phrase.
+- **`pull`** (after the member's "yes") fast-forwards to the fetched `origin/main` with no second
+  network call. **`always`** stores `"always"` in `.commons/sync.json` (`{version, always, told}`,
+  ignored by Git through `.commons/`) and pulls now; with it stored, `check` pulls without asking.
+  **`withdraw`** takes it back. "No" is not stored.
+- **Never pulled**, even with "always": a tracked file with local changes, local commits, a checkout
+  that is not `main`, or anything that cannot fast-forward. The member is told which, in plain words.
+  Untracked files do not block. A damaged `sync.json` counts as nothing stored.
+- **Reporting.** Each completed sync calls `reportSync` (`src/sync/report.ts`) once, after the
+  fast-forward; it does nothing yet, and a throw or rejected promise from it never fails the sync.
 
 ## Text cut for display
 

@@ -14,7 +14,8 @@
     "test": "vitest run",
     "post": "node src/post/cli.ts",
     "mcp": "node src/mcp/cli.ts",
-    "validate": "node src/validate/cli.ts"
+    "validate": "node src/validate/cli.ts",
+    "sync": "node src/sync/cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",
