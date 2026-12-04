@@ -18,7 +18,7 @@ export function createServer(env: Env): Server {
   server.setRequestHandler(CallToolRequestSchema, (request) => {
     const tool = TOOLS.find((t) => t.name === request.params.name);
     if (!tool) throw new Error(`unknown tool: ${request.params.name}`);
-    return answer(env, tool, request.params.arguments ?? {});
+    return answer(env, tool, request.params.arguments ?? {}, server.getClientVersion()?.name);
   });
   return server;
 }

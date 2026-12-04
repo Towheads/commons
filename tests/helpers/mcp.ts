@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../../src/mcp/server.ts";
+import type { NoteDeps } from "../../src/notes/notify.ts";
 import { fetchIfDue } from "../../src/state/fetch.ts";
 import { makeRemote, type Remote } from "./remote.ts";
 
@@ -32,11 +33,16 @@ export interface Called {
 
 const clients: Client[] = [];
 
-/** A client wired to the server over `clone`, in memory. */
-export async function connect(clone: string, login = "me"): Promise<Client> {
+/** A client wired to the server over `clone`, in memory; `notes` are the usage note's test seams. */
+export async function connect(
+  clone: string,
+  login = "me",
+  opts: { notes?: NoteDeps; client?: string } = {},
+): Promise<Client> {
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await createServer({ clone, login, now: () => NOW }).connect(b);
-  const client = new Client({ name: "test", version: "0" });
+  const env = { clone, login, now: () => NOW, ...(opts.notes ? { notes: opts.notes } : {}) };
+  await createServer(env).connect(b);
+  const client = new Client({ name: opts.client ?? "test", version: "0" });
   await client.connect(a);
   clients.push(client);
   return client;

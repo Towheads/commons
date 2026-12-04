@@ -1,5 +1,5 @@
 import { type Git, UPSTREAM } from "./git.ts";
-import { reportSync as defaultReport, type SyncReport } from "./report.ts";
+import type { SyncReport } from "./report.ts";
 
 export type PullResult =
   | { kind: "current" }
@@ -39,7 +39,7 @@ export function refusal(clone: string, git: Git): string | null {
 export function pullClone(
   clone: string,
   git: Git,
-  report: (sync: SyncReport) => unknown = defaultReport,
+  report: (sync: SyncReport) => unknown,
 ): PullResult {
   const why = refusal(clone, git);
   if (why !== null) return { kind: "refused", why };

@@ -1,15 +1,18 @@
+import type { NoteDeps } from "../notes/notify.ts";
 import { lookBehind } from "./behind.ts";
 import type { Git } from "./git.ts";
 import { pullClone, refusal } from "./pull.ts";
-import type { SyncReport } from "./report.ts";
+import { reportSync, type SyncReport } from "./report.ts";
 import { readSettings, updateSettings } from "./settings.ts";
 
 export interface SyncDeps {
   clone: string;
   git: Git;
   out: (line: string) => void;
-  /** Told of each completed sync; defaults to the reporting function. */
+  /** Told of each completed sync; defaults to the reporting function, which sends the usage note. */
   report?: (sync: SyncReport) => unknown;
+  /** The usage note's test seams: its clock, environment, spawner and transport. */
+  notes?: NoteDeps;
 }
 
 const USAGE = "usage: npm run sync -- check | pull | always | withdraw";
@@ -17,7 +20,11 @@ const USAGE = "usage: npm run sync -- check | pull | always | withdraw";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function pullWords(clone: string, deps: SyncDeps): string {
-  const r = pullClone(clone, deps.git, deps.report);
+  const report =
+    deps.report ??
+    ((sync: SyncReport) =>
+      reportSync(sync, { clone, out: deps.out, ...(deps.notes ? { notes: deps.notes } : {}) }));
+  const r = pullClone(clone, deps.git, report);
   if (r.kind === "refused") return r.why;
   if (r.kind === "current") return "Your copy of Commons is already up to date.";
   return `Brought your copy of Commons up to date: ${plural(r.commits, "commit", "commits")} added.`;

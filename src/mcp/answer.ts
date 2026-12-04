@@ -1,3 +1,5 @@
+import { topicsOf } from "../notes/note.ts";
+import { type NoteDeps, noteReads } from "../notes/notify.ts";
 import { fetchIfDue } from "../state/fetch.ts";
 import { notices } from "../state/notices.ts";
 import { markSeen } from "../state/state.ts";
@@ -9,6 +11,8 @@ export interface Env {
   clone: string;
   login: string;
   now: () => Date;
+  /** The usage note's test seams; the real server leaves it out. */
+  notes?: NoteDeps;
 }
 
 export const STALE_LINE =
@@ -55,11 +59,22 @@ function noticesSection(env: Env): string {
   return [head, ...lines, ...note].join("\n");
 }
 
-/** One tool call: fetch if due, answer from the fetched tip, end with the notices. */
-export function answer(env: Env, tool: Tool, args: Record<string, unknown>) {
+/** Tells the notes module which topics this answer served; it is never waited for and never fails the answer. */
+function noteServed(env: Env, out: Out, client: string | undefined): void {
+  if (out.isError || !out.served) return;
+  const topics = topicsOf(out.served);
+  if (topics.length === 0) return;
+  // stdout carries the protocol, so the printed note goes to stderr.
+  const print = (line: string) => process.stderr.write(`commons: ${line}\n`);
+  noteReads(env.clone, topics, client, print, env.notes).catch(() => {});
+}
+
+/** One tool call: fetch if due, answer from the fetched tip, end with the notices. `client` is the MCP client's name. */
+export function answer(env: Env, tool: Tool, args: Record<string, unknown>, client?: string) {
   const fetched = fetchIfDue(env.clone, env.now());
   const stale = fetched.ok ? [] : [STALE_LINE, frame("git fetch", GIT, fetched.error)];
   const out = run(env, tool, args);
+  noteServed(env, out, client);
   const text = [...stale, out.text, noticesSection(env)].join("\n\n");
   return { content: [{ type: "text" as const, text }], isError: out.isError };
 }

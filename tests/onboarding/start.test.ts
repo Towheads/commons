@@ -3,28 +3,32 @@ import { describe, expect, test } from "vitest";
 
 const guide = readFileSync("onboarding/start.md", "utf8");
 
-/** The six steps, in the order the guide must give them, each with what marks it. */
+/** The seven steps, in the order the guide must give them, each with what marks it. */
 const STEPS: [string, RegExp][] = [
   [
     "say what setup does and ask before running it",
     /## 1\..*\n[\s\S]*?scripts\/setup --yes[\s\S]*?Never run it without their yes/,
   ],
   [
+    "ask once which anonymous usage notes they allow, and record it with the notes command",
+    /## 2\.[\s\S]*?npm run notes -- status[\s\S]*?npm run notes -- set nothing/,
+  ],
+  [
     "answer who joined recently from recent_introductions",
-    /## 2\.[\s\S]*?"who joined recently\?"[\s\S]*?`recent_introductions`/,
+    /## 3\.[\s\S]*?"who joined recently\?"[\s\S]*?`recent_introductions`/,
   ],
   [
     "offer to post an unanswered question with permission",
-    /## 3\.[\s\S]*?only with their permission[\s\S]*?--kind post --approved human/,
+    /## 4.[\s\S]*?only with their permission[\s\S]*?--kind post --approved human/,
   ],
   [
     "post the introduction approved human after approval",
-    /## 4\.[\s\S]*?Only after they approve[\s\S]*?--kind introduction --approved human/,
+    /## 5.[\s\S]*?Only after they approve[\s\S]*?--kind introduction --approved human/,
   ],
-  ["tell what is welcome and what gets a post refused", /## 5\.[\s\S]*?Welcome:[\s\S]*?refused/],
+  ["tell what is welcome and what gets a post refused", /## 6.[\s\S]*?Welcome:[\s\S]*?refused/],
   [
     "offer the daemon last, showing its header from source",
-    /## 6\.[\s\S]*?header of `scripts\/daemon-install`/,
+    /## 7.[\s\S]*?header of `scripts\/daemon-install`/,
   ],
 ];
 
@@ -33,7 +37,7 @@ describe("onboarding/start.md", () => {
     expect(guide).toMatch(pattern);
   });
 
-  test("has the steps in order, numbered 1 to 6, and no others", () => {
+  test("has the steps in order, numbered 1 to 7, and no others", () => {
     const heads = guide.split("\n").filter((l) => l.startsWith("## "));
     expect(heads.map((h) => h.slice(0, 4))).toEqual([
       "## 1",
@@ -42,6 +46,7 @@ describe("onboarding/start.md", () => {
       "## 4",
       "## 5",
       "## 6",
+      "## 7",
     ]);
     const at = STEPS.map(([, p]) => guide.search(p));
     expect(at.every((n) => n >= 0)).toBe(true);
@@ -56,8 +61,27 @@ describe("onboarding/start.md", () => {
     expect(readFileSync("CLAUDE.md", "utf8").split("\n")[0]).toContain("onboarding/start.md");
   });
   test("the daemon is mentioned only in its last step", () => {
-    const last = guide.indexOf("## 6.");
+    const last = guide.indexOf("## 7.");
     expect(guide.indexOf("daemon")).toBeGreaterThan(last);
+  });
+
+  test("the usage-notes step carries the approved wording's facts, the network call and its address", () => {
+    const step = (guide.match(/## 2\.[\s\S]*?(?=\n## 3\.)/)?.[0] ?? "").replace(/[\s>]+/g, " ");
+    for (const fact of [
+      "anonymous usage information",
+      "It is off unless you say yes, and Commons works the same either way.",
+      "**Nothing.** Nothing is sent.",
+      "**Anonymous activity.** One note per sync: a random ID made on this machine, today's date, which AI tool you use, and the script version. Not your name, GitHub login or IP address.",
+      "**Anonymous activity and reading.** The same, plus which wiki topics and threads your AI opens, linked to your random ID, not to you. Never what you asked, and never the contents of anything.",
+      "Every note is printed before it is sent and kept in a local log. You can change your choice any time by telling me.",
+      "HTTPS `POST`",
+      "`https://scrutable.net/notes`",
+      "`npm run notes -- set activity`",
+      "`npm run notes -- set reading`",
+      "never by you",
+    ]) {
+      expect(step).toContain(fact);
+    }
   });
 
   test("setup is run only with --yes, and the guide names scripts that exist", () => {
