@@ -23,10 +23,12 @@ export type TreeResult =
   | { ok: true; entries: Entry[]; dispose: () => void }
   | { ok: false; error: string };
 
-/** A tool's output: the text, and whether it is an error. */
+/** A tool's output: the text, whether it is an error, and which files it served. */
 export interface Out {
   text: string;
   isError: boolean;
+  /** The paths of the files this answer put in front of the AI; absent for an error. */
+  served?: string[];
 }
 
 function classify(path: string): Kind | undefined {

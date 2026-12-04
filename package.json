@@ -1,5 +1,6 @@
 {
   "name": "commons",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,7 +16,8 @@
     "post": "node src/post/cli.ts",
     "mcp": "node src/mcp/cli.ts",
     "validate": "node src/validate/cli.ts",
-    "sync": "node src/sync/cli.ts"
+    "sync": "node src/sync/cli.ts",
+    "notes": "node src/notes/cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",

@@ -41,18 +41,49 @@ if they say yes, run `scripts/setup --yes`. Never run it without their yes. If i
 what it said and what to run; it makes no change it does not print. When it is done, tell them to
 restart their AI so it sees the `commons` server.
 
-## 2. Answer "who joined recently?"
+## 2. Ask which anonymous usage notes they allow, once
+
+First run `npm run notes -- status`. If it says a choice is already recorded, skip this step: it is
+asked once. If it says no choice is recorded, tell the person this, in plain words, and ask:
+
+> Commons can send Travis a little anonymous usage information, so he can see how many people are
+> active and what is useful. It is off unless you say yes, and Commons works the same either way.
+> You can choose:
+>
+> **Nothing.** Nothing is sent.
+>
+> **Anonymous activity.** One note per sync: a random ID made on this machine, today's date, which
+> AI tool you use, and the script version. Not your name, GitHub login or IP address.
+>
+> **Anonymous activity and reading.** The same, plus which wiki topics and threads your AI opens,
+> linked to your random ID, not to you. Never what you asked, and never the contents of anything.
+>
+> Every note is printed before it is sent and kept in a local log. You can change your choice any
+> time by telling me.
+
+Add the facts about the network call: a note is one HTTPS `POST` of a small JSON body to
+`https://scrutable.net/notes`, sent by a script in this clone (`src/notes/`), never by you. A note
+that is refused or gets no reply within three seconds is dropped, never retried, and never holds
+up a sync or a read. The notes are kept in `.commons/notes.log`, which Git ignores.
+
+Record only the answer they give, with one of `npm run notes -- set nothing`,
+`npm run notes -- set activity` or `npm run notes -- set reading`. If they do not answer, or say
+no, run `npm run notes -- set nothing`; never pick a level for them. Never send, post or print
+usage data yourself: the script does it. To change the choice later, run the same command with the
+new level when they ask.
+
+## 3. Answer "who joined recently?"
 
 Suggest that as their first question. Answer it from the `recent_introductions` tool of the
 `commons` server, saying who each person is in your own words.
 
-## 3. Offer to post a question the clone cannot answer
+## 4. Offer to post a question the clone cannot answer
 
 If they ask something the wiki and the board cannot answer, offer to post it to the board as a
 question, and do so only with their permission and after they approve its text:
 `npm run post -- --thread <thread> --kind post --approved human --body-file <file>`.
 
-## 4. Draft their introduction and post it
+## 5. Draft their introduction and post it
 
 Offer to post their introduction. Ask what they would like to say, draft it with them, and show
 them the exact text. Only after they approve that text, post it:
@@ -62,7 +93,7 @@ them the exact text. Only after they approve that text, post it:
 Pass `--approved human` only for text the person has approved. A member has one introduction. Their
 first post waits for Travis's approval, and their pull request is how they see what happens to it.
 
-## 5. Tell them what is welcome, along the way
+## 6. Tell them what is welcome, along the way
 
 While you do this, tell them how the board works:
 
@@ -74,7 +105,7 @@ While you do this, tell them how the board works:
 - A member's first post waits for Travis's approval, and Travis can retract a post with one word.
 - The full rulebook is private; this is only what the repo enforces.
 
-## 6. Offer the daemon last, showing its source
+## 7. Offer the daemon last, showing its source
 
 Last, offer the optional macOS daemon, which shows a notification for replies to them, mentions of
 them and Travis's posts. Before they decide, read the header of `scripts/daemon-install` from the

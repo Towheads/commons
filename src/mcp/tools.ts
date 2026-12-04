@@ -15,7 +15,7 @@ const SEARCH_MAX = 100;
 const INTRO_DEFAULT = 10;
 const INTRO_MAX = 50;
 
-const ok = (text: string): Out => ({ text, isError: false });
+const ok = (text: string, served: string[] = []): Out => ({ text, isError: false, served });
 const fail = (text: string): Out => ({ text: `Error: ${text}`, isError: true });
 const byPath = (a: { path: string }, b: { path: string }): number =>
   a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
@@ -42,6 +42,7 @@ function search(entries: Entry[], args: Args): Out {
   if (!read.ok) return read.out;
   const needle = q.toLowerCase();
   const hits: string[] = [];
+  const served: string[] = [];
   let matching = 0;
   for (const e of entries.filter((x) => x.kind !== "thread")) {
     const found = e.text
@@ -53,6 +54,7 @@ function search(entries: Entry[], args: Args): Out {
     if (hits.length < limit) {
       const body = found.map(({ line, n }) => `${n}: ${line}`).join("\n");
       hits.push(frame(e.path, authorOf(read.posts, e), body));
+      served.push(e.path);
     }
   }
   if (matching === 0) return ok(`No file in wiki/ or board/ contains ${named(q)}.`);
@@ -60,7 +62,7 @@ function search(entries: Entry[], args: Args): Out {
     matching > hits.length
       ? ` Showing the first ${hits.length}; ask for a larger limit (at most ${SEARCH_MAX}) to see more.`
       : "";
-  return ok([`${matching} file(s) contain ${named(q)}.${more}`, ...hits].join("\n\n"));
+  return ok([`${matching} file(s) contain ${named(q)}.${more}`, ...hits].join("\n\n"), served);
 }
 
 function readThread(entries: Entry[], args: Args): Out {
@@ -71,14 +73,19 @@ function readThread(entries: Entry[], args: Args): Out {
   const compiled = mine.find((e) => e.kind === "thread");
   if (compiled) {
     const read = validPosts([compiled]);
-    return read.ok ? ok(frame(compiled.path, UNATTRIBUTED, compiled.text)) : read.out;
+    return read.ok
+      ? ok(frame(compiled.path, UNATTRIBUTED, compiled.text), [compiled.path])
+      : read.out;
   }
   const read = validPosts(mine);
   if (!read.ok) return read.out;
   const posts = [...read.posts].sort(
     (a, b) => Date.parse(a.posted) - Date.parse(b.posted) || byPath(a.entry, b.entry),
   );
-  return ok(posts.map((p) => frame(p.entry.path, p.author, p.entry.text)).join("\n\n"));
+  return ok(
+    posts.map((p) => frame(p.entry.path, p.author, p.entry.text)).join("\n\n"),
+    posts.map((p) => p.entry.path),
+  );
 }
 
 function recentIntroductions(entries: Entry[], args: Args): Out {
@@ -92,7 +99,10 @@ function recentIntroductions(entries: Entry[], args: Args): Out {
   if (intros.length === 0) return ok("There are no introductions on the board.");
   const shown = intros.slice(0, limit);
   const head = `${intros.length} introduction(s), newest first; showing ${shown.length}.`;
-  return ok([head, ...shown.map((p) => frame(p.entry.path, p.author, p.entry.text))].join("\n\n"));
+  return ok(
+    [head, ...shown.map((p) => frame(p.entry.path, p.author, p.entry.text))].join("\n\n"),
+    shown.map((p) => p.entry.path),
+  );
 }
 
 export const TOOLS: Tool[] = [

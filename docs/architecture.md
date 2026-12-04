@@ -341,7 +341,8 @@ byte, and `npm run check` (the repo-rules step, `src/check/entry.ts`) fails when
 routing sentence is not line 1.
 
 `onboarding/start.md` opens with an every-session sync step (see The sync check), then is the agent's
-script, in six steps: ask before running setup; answer "who
+script, in seven steps: ask before running setup; ask once which anonymous usage notes they allow
+(see Usage notes); answer "who
 joined recently?" from `recent_introductions`; offer to post a question the clone cannot answer;
 draft the member's introduction and post it with `--approved human` only after they approve the
 text; say what is welcome and what is refused; offer the daemon last, reading its install script's
@@ -377,7 +378,9 @@ and is not an MCP tool, so it works in a freshly cloned clone's first session.
   that is not `main`, or anything that cannot fast-forward. The member is told which, in plain words.
   Untracked files do not block. A damaged `sync.json` counts as nothing stored.
 - **Reporting.** Each completed sync calls `reportSync` (`src/sync/report.ts`) once, after the
-  fast-forward; it does nothing yet, and a throw or rejected promise from it never fails the sync.
+  fast-forward, with the clone and the sync's output function; it sends the member's usage note
+  (see Usage notes). A throw or rejected promise from it never fails the sync. `pullClone` takes its
+  reporter explicitly.
 
 ## Text cut for display
 
@@ -386,3 +389,39 @@ A model's input is never cut. Any other text shortened for display goes through 
 detail in a GitHub error message (200) and a notice's context line (120). The whole GitHub error
 body is written to the bot's log (stderr) when the call fails. `tests/no-silent-cuts.test.ts` fails
 on a `.slice(0, N)` under `src/` that is not in its list of dates and selections of whole items.
+
+## Usage notes
+
+The member chooses once, in onboarding step 2, which anonymous usage notes Commons may send Travis:
+nothing (the default), activity, or activity and reading. `npm run notes -- status | set nothing |
+set activity | set reading` (`src/notes/`, node built-ins only) shows and changes the choice. It is
+stored in `.commons/notes.json` (`{version, level, id, url?}`, ignored by Git through `.commons/`),
+read afresh before every send, so "nothing" stops notes at once. No file, or one that is damaged,
+empty or not exactly that shape, counts as not asked, and sends nothing. The `id` is a version 4
+UUID from `crypto.randomUUID()`, made at the member's first yes and kept; `url` may only override
+the default address `https://scrutable.net/notes`, and only with https.
+
+- **One sender.** `sendNote` (`src/notes/send.ts`) is the only code that sends a note, and the AI
+  never does. `permits` (`src/notes/settings.ts`) is the one table of which level lets which kind
+  out: `sync` at activity and reading, `read` at reading only. `parseNote` (`src/notes/note.ts`) is
+  the one definition of a note's fields: `v`, `kind`, `id`, `date`, `tool`, `script` on every note,
+  plus `where` and `topic` on a `read` note. No other field is sent, and no header beyond
+  `Content-Type` is set. The request is one HTTPS `POST` (`src/notes/transport.ts`); any 2xx reply
+  is delivered, and anything else, or no reply in three seconds, is not. A note is never retried.
+- **Every note is printed, then logged.** `.commons/notes.log` gets one JSON line per note:
+  `{note, delivered}`. A sync prints its note through the sync's own output; the MCP server prints
+  a read note to stderr, since stdout carries the protocol.
+- **Sync notes.** `reportSync` calls `noteSync` (`src/notes/notify.ts`), which prints the note and
+  starts `src/notes/deliver.ts` as a detached process that sends it and writes the log line, so the
+  sync never waits. Only a completed fast-forward counts as a sync: a check that finds the clone
+  current sends nothing. `tool` comes from the environment (`CLAUDECODE`, then a `CODEX_` variable,
+  then a terminal as `cli`, else `other`).
+- **Read notes.** Each answer of the `commons` MCP server (`search`, `read_thread`,
+  `recent_introductions`) reports the files it served (`Out.served`). At the reading level
+  `noteReads` sends one `read` note per distinct topic among them: `where` is `wiki` or `board`,
+  and `topic` the wiki topic's or thread's folder name. A name that is not lowercase letters,
+  digits and hyphens, and `wiki/index.md`, give no note. `tool` is the MCP client's name. A note
+  says the topic was served to an AI in a clone, not that a person read it. The answer does not
+  wait for the send, and a send that fails never changes it.
+- **Tests** inject a fake transport and a fake spawner; none touches the network. The receiving
+  end belongs to scrutable.net and is not built here.
