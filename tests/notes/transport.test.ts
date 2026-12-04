@@ -60,6 +60,21 @@ describe("the transport: one HTTPS POST", () => {
     expect(await double("error").send("https://x.test/n", "{}")).toBe(false);
   });
 
+  test("a request that gets no reply is dropped after three seconds", async () => {
+    // Like node's https: when the signal aborts, the request emits an error and never replies.
+    const request = ((_url: string, options: { signal?: AbortSignal }) => {
+      const req = new EventEmitter() as EventEmitter & { end: (b: string) => void };
+      req.end = () =>
+        options.signal?.addEventListener("abort", () => req.emit("error", new Error("aborted")));
+      return req as unknown as ClientRequest;
+    }) as unknown as Req;
+    const started = Date.now();
+    expect(await makeTransport(request)("https://x.test/n", "{}")).toBe(false);
+    const waited = Date.now() - started;
+    expect(waited).toBeGreaterThanOrEqual(TIMEOUT_MS - 100);
+    expect(waited).toBeLessThan(TIMEOUT_MS + 2000);
+  }, 10_000);
+
   test("a request that throws is not delivered, and does not throw", async () => {
     expect(await double("throw").send("https://x.test/n", "{}")).toBe(false);
   });
