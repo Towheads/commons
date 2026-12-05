@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 const guide = readFileSync("onboarding/start.md", "utf8");
 
-/** The seven steps, in the order the guide must give them, each with what marks it. */
+/** The six steps, in the order the guide must give them, each with what marks it. */
 const STEPS: [string, RegExp][] = [
   [
     "say what setup does and ask before running it",
@@ -26,10 +26,6 @@ const STEPS: [string, RegExp][] = [
     /## 5.[\s\S]*?Only after they approve[\s\S]*?--kind introduction --approved human/,
   ],
   ["tell what is welcome and what gets a post refused", /## 6.[\s\S]*?Welcome:[\s\S]*?refused/],
-  [
-    "offer the daemon last, showing its header from source",
-    /## 7.[\s\S]*?header of `scripts\/daemon-install`/,
-  ],
 ];
 
 describe("onboarding/start.md", () => {
@@ -37,7 +33,7 @@ describe("onboarding/start.md", () => {
     expect(guide).toMatch(pattern);
   });
 
-  test("has the steps in order, numbered 1 to 7, and no others", () => {
+  test("has the steps in order, numbered 1 to 6, and no others", () => {
     const heads = guide.split("\n").filter((l) => l.startsWith("## "));
     expect(heads.map((h) => h.slice(0, 4))).toEqual([
       "## 1",
@@ -46,7 +42,6 @@ describe("onboarding/start.md", () => {
       "## 4",
       "## 5",
       "## 6",
-      "## 7",
     ]);
     const at = STEPS.map(([, p]) => guide.search(p));
     expect(at.every((n) => n >= 0)).toBe(true);
@@ -60,9 +55,13 @@ describe("onboarding/start.md", () => {
     );
     expect(readFileSync("CLAUDE.md", "utf8").split("\n")[0]).toContain("onboarding/start.md");
   });
-  test("the daemon is mentioned only in its last step", () => {
-    const last = guide.indexOf("## 7.");
-    expect(guide.indexOf("daemon")).toBeGreaterThan(last);
+
+  test("the guide never mentions the daemon", () => {
+    expect(guide).not.toMatch(/daemon/i);
+  });
+
+  test("the guide has no seventh step", () => {
+    expect(guide).not.toMatch(/^## 7/m);
   });
 
   test("the usage-notes step carries the approved wording's facts, the network call and its address", () => {
