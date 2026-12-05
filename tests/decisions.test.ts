@@ -125,11 +125,16 @@ const OPENER = /(?:\b(?:it|test)(?:\.\w+)?|\))\(\s*(["'`])(.+?)\1\s*,/;
 
 type Citation = { id: string; hasExpect: boolean };
 
-/** Every `decision #<n>` in a test file, with the test whose call holds it and whether it asserts. */
-function citations(): Map<number, Citation[]> {
+/**
+ * Every `decision #<n>` under tests/, with the test whose call holds it and whether it asserts. A
+ * citation that no test call contains (above every test, between two, or in a helper) is `unplaced`:
+ * `tl verdict` cannot tie it to a test, so it is listed, never skipped.
+ */
+function citations(): { found: Map<number, Citation[]>; unplaced: string[] } {
   const found = new Map<number, Citation[]>();
+  const unplaced: string[] = [];
   const files = readdirSync("tests", { recursive: true, encoding: "utf8" }).filter((f) =>
-    f.endsWith(".test.ts"),
+    f.endsWith(".ts"),
   );
   for (const file of files) {
     if (file === "decisions.test.ts") continue;
@@ -139,7 +144,11 @@ function citations(): Map<number, Citation[]> {
         let open = at;
         while (open >= 0 && !OPENER.test(lines[open] ?? "")) open--;
         const title = OPENER.exec(lines[open] ?? "")?.[2];
-        if (title === undefined) continue;
+        const place = `${file}:${at + 1}`;
+        if (title === undefined || !file.endsWith(".test.ts")) {
+          unplaced.push(place);
+          continue;
+        }
         const indent = (lines[open] ?? "").search(/\S/);
         let close = open + 1;
         while (
@@ -147,6 +156,10 @@ function citations(): Map<number, Citation[]> {
           !((lines[close] ?? "").search(/\S/) <= indent && /^\s*[})\]]/.test(lines[close] ?? ""))
         )
           close++;
+        if (close < at) {
+          unplaced.push(place);
+          continue;
+        }
         const body = lines.slice(open, close + 1).join("\n");
         const n = Number(m[1]);
         found.set(n, [
@@ -156,14 +169,22 @@ function citations(): Map<number, Citation[]> {
       }
     });
   }
-  return found;
+  return { found, unplaced };
 }
 
-const cited = citations();
+const { found: cited, unplaced } = citations();
 
 describe("each Epic 1 decision is cited by the test that holds it", () => {
   test("the table lists the thirteen decisions once each", () => {
     expect(DECISIONS.map(([n]) => n)).toEqual([3, 4, 5, 8, 15, 16, 17, 18, 19, 20, 22, 23, 24]);
+  });
+
+  test("every number cited in a test has a row, and every citation sits inside a test call", () => {
+    const rows = new Set(DECISIONS.map(([n]) => n));
+    // A citation for a decision with no row fails, whichever file or test carries it.
+    expect([...cited.keys()].filter((n) => !rows.has(n))).toEqual([]);
+    // A citation outside every test call cannot be tied to a test, so it fails rather than being skipped.
+    expect(unplaced).toEqual([]);
   });
 
   test.each(DECISIONS)("decision #%i", (n, tests, noTest) => {
