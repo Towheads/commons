@@ -341,12 +341,11 @@ byte, and `npm run check` (the repo-rules step, `src/check/entry.ts`) fails when
 routing sentence is not line 1.
 
 `onboarding/start.md` opens with an every-session sync step (see The sync check), then is the agent's
-script, in seven steps: ask before running setup; ask once which anonymous usage notes they allow
+script, in six steps: ask before running setup; ask once which anonymous usage notes they allow
 (see Usage notes); answer "who
 joined recently?" from `recent_introductions`; offer to post a question the clone cannot answer;
 draft the member's introduction and post it with `--approved human` only after they approve the
-text; say what is welcome and what is refused; offer the daemon last, reading its install script's
-header aloud.
+text; say what is welcome and what is refused.
 
 `scripts/setup --yes [--login <github-login>]` does nothing without `--yes` (it prints its plan and
 exits 2). With it, it prints five steps: git is installed; `gh auth status` passes and the login is

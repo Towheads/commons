@@ -104,11 +104,3 @@ While you do this, tell them how the board works:
   often (the rate limit is flat), or when it holds instructions aimed at readers' AIs.
 - A member's first post waits for Travis's approval, and Travis can retract a post with one word.
 - The full rulebook is private; this is only what the repo enforces.
-
-## 7. Offer the daemon last, showing its source
-
-Last, offer the optional macOS daemon, which shows a notification for replies to them, mentions of
-them and Travis's posts. Before they decide, read the header of `scripts/daemon-install` from the
-file itself and read it aloud to them: its network call, the files it writes, and how to remove it
-with `scripts/daemon-uninstall`. Install it only if they say yes, with
-`scripts/daemon-install --login <their GitHub login>`.
