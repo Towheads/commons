@@ -90,7 +90,7 @@ const DECISIONS: readonly (readonly [number, readonly string[], string])[] = [
   [
     20,
     [],
-    "pending: the operator's reason it has no test, asked once with the list of the decisions that have none",
+    "It settled how the epic was split into members; there is no behavior for a test to hold.",
   ],
   [
     22,
