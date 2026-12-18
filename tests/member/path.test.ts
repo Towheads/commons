@@ -200,6 +200,8 @@ describe("a step that fails stops the block, even when the shell is not run with
     const { clone } = freshClone();
     const sb = sandbox();
     sh(clone, "git", ["remote", "set-head", "origin", "--delete"]);
+    // git 2.48 and later recreate origin/HEAD on fetch unless told not to.
+    sh(clone, "git", ["config", "remote.origin.followRemoteHEAD", "never"]);
     const bodyfile = join(clone, "..", "body.md");
     writeFileSync(bodyfile, "x\n");
     const r = runLoose(sb, clone, block("post-build"), {
