@@ -26,7 +26,7 @@ tests/notes/sync-note.test.ts 17
 tests/notes/transport.test.ts 17
 tests/onboarding/failures.test.ts 5
 tests/onboarding/node.test.ts 12
-tests/onboarding/seed.test.ts 3
+tests/onboarding/seed.test.ts 1 kept
 tests/onboarding/setup.test.ts 15
 tests/epic/1.test.ts 5 kept
 tests/wiki-knowledge.test.ts 1 kept
