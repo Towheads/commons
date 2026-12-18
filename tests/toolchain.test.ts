@@ -20,8 +20,7 @@ describe("the toolchain: TypeScript, strict, on Node 22", () => {
   test("the entry points of the scripts, the daemon and the bot are TypeScript run by node", () => {
     // decision #5: one language for the member's script, the daemon and the bot.
     const scripts = json("package.json")["scripts"] as Record<string, string>;
-    expect(scripts["post"]).toBe("node src/post/cli.ts");
-    expect(scripts["mcp"]).toBe("node src/mcp/cli.ts");
+    expect(scripts["check"]).toBe("node src/check/run.ts");
     expect(scripts["bot"]).toBe("node src/bot/main.ts");
     expect(readFileSync("scripts/daemon.plist.template", "utf8")).toContain("main.ts");
     expect(readFileSync("scripts/bot.plist.template", "utf8")).toContain("main.ts");

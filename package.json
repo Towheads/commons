@@ -13,11 +13,7 @@
     "typecheck": "tsc --noEmit",
     "knip": "knip",
     "test": "vitest run",
-    "post": "node src/post/cli.ts",
-    "mcp": "node src/mcp/cli.ts",
-    "validate": "node src/validate/cli.ts",
-    "sync": "node src/sync/cli.ts",
-    "notes": "node src/notes/cli.ts"
+    "validate": "node src/validate/cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",
@@ -27,7 +23,6 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
     "yaml": "^2.9.1"
   }
 }

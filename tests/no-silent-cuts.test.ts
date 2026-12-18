@@ -16,16 +16,10 @@ const ALLOWED: { file: string; line: string; why: string }[] = [
   { file: "cut.ts", line: "text.slice(0, max)", why: "the helper itself" },
   { file: "bot/announce.ts", line: "toISOString().slice(0, 19)", why: "a date string" },
   { file: "validate/post.ts", line: "toISOString().slice(0, 19)", why: "a date string" },
-  { file: "post/compose.ts", line: "toISOString().slice(0, 19)", why: "a date string" },
   { file: "bot/stages/friction.ts", line: "toISOString().slice(0, 10)", why: "a date string" },
   { file: "bot/queue.ts", line: "toISOString().slice(0, 10)", why: "a date string" },
   { file: "bot/queue.ts", line: ".slice(0, RANK_LIMIT)", why: "a batch of whole posts" },
   { file: "bot/queue.ts", line: ".slice(0, slots)", why: "whole posts for today's slots" },
-  {
-    file: "mcp/tools.ts",
-    line: "intros.slice(0, limit)",
-    why: "whole posts, and the count is said",
-  },
 ];
 
 function files(dir: string): string[] {

@@ -1,5 +1,6 @@
 import { parseCount, readCommitted } from "./count.ts";
 import { git } from "./git.ts";
+import { RETIRED_FILE, retirements } from "./retired.ts";
 
 export interface Env {
   CHECK_BASE?: string | undefined;
@@ -30,7 +31,8 @@ export function parseNameStatus(out: string): Array<[string, string]> {
 
 /**
  * Acceptance tests are read-only to the PR that makes them pass: no file under tests/issues/ that
- * exists on the base is changed or deleted, and no file under tests/ is deleted or renamed.
+ * exists on the base is changed or deleted, and no file under tests/ is deleted or renamed, except
+ * the files the PR's own tests/retired lists (see retired.ts).
  */
 export function immutableFailures(root: string, env: Env = process.env): string[] {
   const resolved = resolveBase(root, env);
@@ -45,25 +47,33 @@ export function immutableFailures(root: string, env: Env = process.env): string[
     "tests",
   ]);
   if (r.status !== 0) return [`tests/: git diff failed: ${r.stderr.trim()}`];
-  const out: string[] = [];
+  const retired = retirements(root, resolved.base);
+  const out: string[] = [...retired.errors];
+  const gone = new Set(retired.entries.filter((e) => !e.kept).map((e) => e.path));
   for (const [status, path] of parseNameStatus(r.stdout)) {
-    if (status.startsWith("D")) out.push(`${path}: a test file is deleted or renamed`);
-    else if (!status.startsWith("A") && path.startsWith("tests/issues/")) {
+    if (status.startsWith("D")) {
+      if (!gone.has(path)) out.push(`${path}: a test file is deleted or renamed`);
+    } else if (!status.startsWith("A") && path.startsWith("tests/issues/")) {
       out.push(`${path}: an acceptance test that exists on the base is changed`);
     }
   }
-  out.push(...countLoweredFailures(root, resolved.base));
+  const allowance = retired.entries.reduce((n, e) => n + e.count, 0);
+  out.push(...countLoweredFailures(root, resolved.base, allowance));
   return out;
 }
 
-/** No PR lowers tests/count: the file at HEAD's working tree is not below the one on the base. */
-function countLoweredFailures(root: string, base: string): string[] {
+/** No PR lowers tests/count below the base's, less the tests the PR's own tests/retired lists. */
+function countLoweredFailures(root: string, base: string, allowance: number): string[] {
   const shown = git(root, ["show", `${base}:tests/count`]);
   if (shown.status !== 0) return [];
   const before = parseCount(shown.stdout);
   if (before === undefined) return [];
   const after = readCommitted(root);
-  if (after !== undefined && after >= before) return [];
+  if (after !== undefined && after >= before - allowance) return [];
   const now = after === undefined ? "missing or not an integer" : String(after);
-  return [`tests/count: ${now}, below ${before} on the base`];
+  const floor =
+    allowance > 0
+      ? `${before - allowance} (${before} on the base less ${allowance} retired in ${RETIRED_FILE})`
+      : `${before} on the base`;
+  return [`tests/count: ${now}, below ${floor}`];
 }

@@ -1,0 +1,168 @@
+#!/bin/sh
+# The anonymous usage notes, as a POSIX sh script that needs only curl.
+# Usage: scripts/notes status | set nothing|activity|reading | sync | read <topic-or-thread>
+#
+# Off unless the member chose a level with `set`. A note is printed before it is sent and every
+# note sent is kept in .commons/notes.log (Git ignores it). It is one HTTPS POST of a small JSON
+# body to https://scrutable.net/notes with a three-second limit, never retried. A note that is
+# refused or gets no reply is dropped, and the script still exits 0, so it never holds up a sync.
+#
+# Network calls: the one POST above, at "activity" or "reading", and never otherwise.
+# Files it writes: .commons/notes.json (the choice) and .commons/notes.log, in this clone.
+# The AI runs this script; it never sends a note itself. To stop all notes: scripts/notes set nothing
+set -u
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+dir="$root/.commons"
+settings="$dir/notes.json"
+log="$dir/notes.log"
+default_url="https://scrutable.net/notes"
+usage="usage: scripts/notes status | set nothing | set activity | set reading | sync | read <topic-or-thread>"
+
+# What is stored, flattened to one line so each field can be picked out whatever the layout.
+flat() { tr -d '\n\r' <"$settings" 2>/dev/null; }
+field() { # field <name>: the quoted string value of that key, empty when absent
+  flat | sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
+}
+
+valid_id() {
+  printf '%s' "$1" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+}
+
+# https, or plain http to this machine alone (loopback), which never leaves it.
+valid_url() {
+  case "$1" in
+  *[!A-Za-z0-9._~:/?#@%+=\&,\;-]*) return 1 ;;
+  https://?*) return 0 ;;
+  http://127.0.0.1 | http://127.0.0.1[:/]* | http://localhost | http://localhost[:/]*) return 0 ;;
+  esac
+  return 1
+}
+
+# Sets level, id, url and custom from the stored file; level is empty (not asked) when the file is
+# absent, empty, damaged, or not the version-1 shape, so a damaged file can never send a note.
+read_settings() {
+  level="" id="" url="$default_url" custom=""
+  [ -r "$settings" ] || return 0
+  flat | grep -Eq '"version"[[:space:]]*:[[:space:]]*1[[:space:]]*[,}]' || return 0
+  l=$(field level)
+  case "$l" in nothing | activity | reading) ;; *) return 0 ;; esac
+  i=$(field id)
+  if flat | grep -q '"id"'; then valid_id "$i" || return 0; fi
+  u=$(field url)
+  if flat | grep -q '"url"'; then valid_url "$u" || return 0; fi
+  [ "$l" != nothing ] && [ -z "$i" ] && return 0
+  level="$l" id="$i"
+  [ -n "$u" ] && url="$u" custom=1
+  return 0
+}
+
+describe() {
+  case "$1" in
+  nothing) echo "Nothing: no note is sent." ;;
+  activity) echo "Anonymous activity: one note per sync." ;;
+  reading) echo "Anonymous activity and reading: one note per sync, and one for each wiki topic or thread your AI opens." ;;
+  esac
+}
+
+# A random version 4 UUID, made here on the member's machine.
+new_id() {
+  h=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+  c=$(printf '%s' "$h" | cut -c17)
+  case "$c" in 0 | 4 | 8 | c) v=8 ;; 1 | 5 | 9 | d) v=9 ;; 2 | 6 | a | e) v=a ;; *) v=b ;; esac
+  printf '%s-%s-4%s-%s%s-%s' "$(printf '%s' "$h" | cut -c1-8)" "$(printf '%s' "$h" | cut -c9-12)" \
+    "$(printf '%s' "$h" | cut -c14-16)" "$v" "$(printf '%s' "$h" | cut -c18-20)" "$(printf '%s' "$h" | cut -c21-32)"
+}
+
+cmd_status() {
+  read_settings
+  if [ -z "$level" ]; then
+    echo "No choice recorded yet, so no note is sent."
+  else
+    echo "Your choice: $(describe "$level")"
+  fi
+  echo "Notes go to $url. Every note is kept in .commons/notes.log."
+}
+
+cmd_set() {
+  read_settings
+  [ -z "$id" ] && [ "$1" != nothing ] && id=$(new_id)
+  {
+    mkdir -p "$dir" &&
+      {
+        printf '{\n  "version": 1,\n  "level": "%s"' "$1"
+        [ -n "$id" ] && printf ',\n  "id": "%s"' "$id"
+        [ -n "$custom" ] && printf ',\n  "url": "%s"' "$url"
+        printf '\n}\n'
+      } >"$settings"
+  } 2>/dev/null || {
+    echo "I could not write .commons/notes.json, so I changed nothing."
+    return 1
+  }
+  echo "Stored your choice in .commons/notes.json (Git ignores it). $(describe "$1")"
+  echo "To change it, run: scripts/notes set nothing | activity | reading"
+}
+
+tool() {
+  if [ -n "${CLAUDECODE:-}" ]; then echo claude-code
+  elif env | grep -q '^CODEX_'; then echo codex
+  elif [ -t 1 ]; then echo cli
+  else echo other
+  fi
+}
+
+version() {
+  v=$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$root/package.json" 2>/dev/null | head -n 1)
+  printf '%s' "$v" | grep -Eq '^[0-9A-Za-z.+-]{1,32}$' && printf '%s' "$v"
+}
+
+# post <json>: one POST to $url with a three-second limit and no retry; prints the HTTP status.
+# https only, except plain http, which is loopback only and so goes around any proxy.
+post() {
+  case "$url" in
+  http://*) set -- --proto =http --noproxy '*' --data "$1" ;;
+  *) set -- --proto =https --data "$1" ;;
+  esac
+  curl --silent --output /dev/null --write-out '%{http_code}' --max-time 3 --retry 0 \
+    --request POST --header 'Content-Type: application/json' "$@" "$url" 2>/dev/null
+}
+
+# send <kind> [<where> <topic>]: print the note, post it once, log it. Always succeeds.
+send() {
+  read_settings
+  case "$level:$1" in activity:sync | reading:sync | reading:read) ;; *) return 0 ;; esac
+  script=$(version) || return 0
+  head="\"v\":1,\"kind\":\"$1\",\"id\":\"$id\",\"date\":\"$(date -u +%Y-%m-%d)\",\"tool\":\"$(tool)\",\"script\":\"$script\""
+  if [ "$1" = read ]; then note="{$head,\"where\":\"$2\",\"topic\":\"$3\"}"; else note="{$head}"; fi
+  echo "Sending this anonymous usage note to $url (stop it with: scripts/notes set nothing): $note"
+  code=$(post "$note") || code=0
+  case "$code" in 2??) delivered=true ;; *) delivered=false ;; esac
+  { mkdir -p "$dir" && printf '{"note":%s,"delivered":%s}\n' "$note" "$delivered" >>"$log"; } 2>/dev/null
+  return 0
+}
+
+# read <topic-or-thread>: wiki/<topic>, board/<thread>, a file under either, or a bare name that
+# is a folder of the wiki or the board. A name that is not lowercase letters, digits and hyphens
+# sends nothing, so no path or free text ever reaches a note.
+cmd_read() {
+  p=${1#./}
+  case "$p" in
+  wiki/*) where=wiki p=${p#wiki/} ;;
+  board/*) where=board p=${p#board/} ;;
+  */*) return 0 ;;
+  *) if [ -d "$root/wiki/$p" ]; then where=wiki; elif [ -d "$root/board/$p" ]; then where=board; else return 0; fi ;;
+  esac
+  t=${p%%/*}
+  printf '%s' "$t" | grep -Eq '^[a-z0-9-]{1,100}$' || return 0
+  [ "$t" != "$p" ] && case "${p#*/}" in */* | "") return 0 ;; esac
+  send read "$where" "$t"
+}
+
+case "${1:-}" in
+status) [ $# -eq 1 ] && { cmd_status; exit 0; } ;;
+set) if [ $# -eq 2 ]; then case "$2" in nothing | activity | reading) cmd_set "$2"; exit $? ;; esac; fi ;;
+sync) [ $# -eq 1 ] && { send sync; exit 0; } ;;
+read) [ $# -eq 2 ] && { cmd_read "$2"; exit 0; } ;;
+esac
+echo "$usage"
+exit 2
