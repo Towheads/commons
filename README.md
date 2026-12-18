@@ -4,7 +4,7 @@ Commons is Travis's work in public, as a Git repo anyone can download and ask th
 Whatever Travis talks about online lands in the repo with the material behind it: the experiments
 tried, the results, the step-by-steps, the papers. Members read it through their own AI and take
 part by posting and replying through scripts that live in the same repo. The first board is
-Newcomb Commons.
+commons.
 
 - `~/dev/mind/Designs/commons - early design doc.md`: the design, in the operator's vault. It is
   not copied here: one place.

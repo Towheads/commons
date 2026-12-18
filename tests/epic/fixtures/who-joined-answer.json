@@ -22,7 +22,7 @@
         "index": 0,
         "message": {
           "role": "assistant",
-          "content": "One person has joined so far: Travis. He is the one whose work Commons publishes, and his introduction says this board is Newcomb Commons, where you read through your own AI and take part by posting, and where you are welcome to introduce yourself."
+          "content": "One person has joined so far: Travis. He is the one whose work Commons publishes, and his introduction says this board is commons, where you read through your own AI and take part by posting, and where you are welcome to introduce yourself."
         },
         "finish_reason": "stop"
       }
