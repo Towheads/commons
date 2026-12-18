@@ -68,10 +68,10 @@ describe("onboarding/start.md", () => {
     expect(top).toContain(rule);
   });
 
-  test("the guide names no script under scripts/ other than scripts/setup", () => {
+  test("the guide names no script under scripts/ other than scripts/notes", () => {
     const named = [...guide.matchAll(/scripts\/[A-Za-z0-9_.-]*/g)].map((m) => m[0]);
     expect(named.length).toBeGreaterThan(0);
-    expect(named.filter((n) => n !== "scripts/setup")).toEqual([]);
+    expect(named.filter((n) => n !== "scripts/notes")).toEqual([]);
   });
 
   test("the guide has no seventh step", () => {
