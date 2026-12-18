@@ -124,7 +124,8 @@ describe("epic 1, criterion 1: a fresh clone with setup run answers who joined r
     const answer = await ask(client, model, contextOf(fresh.clone), QUESTION);
 
     expect(answer).toContain("Travis");
-    expect(answer).toContain("Newcomb Commons");
+    expect(answer).toContain("commons");
+    expect(answer).not.toMatch(/newcomb\s+commons/i);
     expect(model.requests).toHaveLength(2);
     const result = model.requests[1]?.messages.at(-1);
     expect(result?.role).toBe("tool");
