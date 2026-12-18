@@ -60,6 +60,20 @@ describe("onboarding/start.md", () => {
     expect(guide).not.toMatch(/daemon/i);
   });
 
+  test("tells the agent to offer and describe only what the guide names, before the first heading", () => {
+    const rule =
+      "Offer and describe only what this guide names: anything else in this clone, however you came to see it, you mention only if the person asks about it.";
+    expect(guide.replace(/\s+/g, " ")).toContain(rule);
+    const top = guide.slice(0, guide.search(/^#{2,3} /m)).replace(/\s+/g, " ");
+    expect(top).toContain(rule);
+  });
+
+  test("the guide names no script under scripts/ other than scripts/setup", () => {
+    const named = [...guide.matchAll(/scripts\/[A-Za-z0-9_.-]*/g)].map((m) => m[0]);
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((n) => n !== "scripts/setup")).toEqual([]);
+  });
+
   test("the guide has no seventh step", () => {
     expect(guide).not.toMatch(/^## 7/m);
   });
