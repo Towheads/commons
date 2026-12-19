@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { built, calls, cleanroom, machine, snapshot } from "../helpers/cleanroom.ts";
+import { built, calls, cleanroom, machine, snapshot, without, XDG } from "../helpers/cleanroom.ts";
 import { cleanup, sh } from "../helpers/repo.ts";
 
 afterEach(cleanup);
@@ -61,6 +61,40 @@ describe("scripts/cleanroom", () => {
     for (const c of calls(m)) {
       expect([c.GH_TOKEN, c.GITHUB_TOKEN, c.GH_ENTERPRISE_TOKEN]).toEqual(["", "", ""]);
     }
+  });
+
+  test("points XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME and XDG_CACHE_HOME into the room's HOME, away from the machine's", () => {
+    const m = machine();
+    const r = cleanroom(m, []);
+    expect(r.status, r.err).toBe(0);
+    const dir = room(m.tmp);
+    const roomHome = join(dir, "home");
+    for (const c of calls(m)) {
+      for (const name of XDG) {
+        expect(c[name], `${c.tool} ${name}`).toBe(
+          (m.env[name] as string).replace(m.home, roomHome),
+        );
+      }
+    }
+  });
+
+  test("returns the session's exit status, and still prints how to remove the room", () => {
+    const m = machine();
+    const r = cleanroom(m, [], { FAKE_CLAUDE_EXIT: "3" });
+    expect(r.status).toBe(3);
+    expect(r.out).toContain(`Remove it with: rm -rf '${room(m.tmp)}'`);
+    const linux = machine();
+    expect(cleanroom(linux, ["--linux"], { FAKE_DOCKER_RUN_EXIT: "4" }).status).toBe(4);
+  });
+
+  test("refuses when claude is not on PATH, before making a folder or starting anything", () => {
+    const m = machine();
+    without(m, "claude");
+    const r = cleanroom(m, []);
+    expect(r.status).toBe(1);
+    expect(r.err).toContain("claude is not on PATH");
+    expect(readdirSync(m.tmp)).toEqual([]);
+    expect(calls(m)).toEqual([]);
   });
 
   test("prints what it isolated", () => {
@@ -130,6 +164,36 @@ describe("scripts/cleanroom", () => {
     expect(docker[1]?.GH_CONFIG_DIR).toBe(join(dir, "gh"));
     expect(r.out).toContain(`Remove it with: rm -rf '${dir}' && docker image rm commons-cleanroom`);
     expect(snapshot(m.home)).toEqual(before);
+  });
+
+  test("--linux passes the room's XDG folders into the container", () => {
+    const m = machine();
+    const r = cleanroom(m, ["--linux"]);
+    expect(r.status, r.err).toBe(0);
+    const dir = room(m.tmp);
+    const run = calls(m).find((c) => c.tool === "docker" && c.args[0] === "run");
+    for (const name of XDG) {
+      expect(run?.args[(run?.args.indexOf(name) ?? 0) - 1]).toBe("-e");
+      expect(run?.[name]).toBe((m.env[name] as string).replace(m.home, join(dir, "home")));
+    }
+  });
+
+  test("--linux refuses when docker is not on PATH, before making a folder or starting anything", () => {
+    const m = machine();
+    without(m, "docker");
+    const r = cleanroom(m, ["--linux"]);
+    expect(r.status).toBe(1);
+    expect(r.err).toContain("--linux needs docker on PATH");
+    expect(readdirSync(m.tmp)).toEqual([]);
+    expect(calls(m)).toEqual([]);
+  });
+
+  test("--linux stops when the image fails to build, and runs no container", () => {
+    const m = machine();
+    const r = cleanroom(m, ["--linux"], { FAKE_DOCKER_BUILD_EXIT: "1" });
+    expect(r.status).toBe(1);
+    expect(calls(m).map((c) => `${c.tool} ${c.args[0] ?? ""}`)).not.toContain("docker run");
+    expect(calls(m).some((c) => c.tool === "claude")).toBe(false);
   });
 
   test("--linux without ANTHROPIC_API_KEY passes no key into the container", () => {

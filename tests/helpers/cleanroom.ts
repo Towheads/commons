@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 import { tempDir, write } from "./repo.ts";
 
@@ -28,7 +37,19 @@ export interface Call {
   GITHUB_TOKEN: string;
   GH_ENTERPRISE_TOKEN: string;
   ANTHROPIC_API_KEY: string;
+  XDG_CONFIG_HOME: string;
+  XDG_DATA_HOME: string;
+  XDG_STATE_HOME: string;
+  XDG_CACHE_HOME: string;
 }
+
+/** The XDG base folders, which the machine points into its own HOME and the room must redirect. */
+export const XDG = [
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_STATE_HOME",
+  "XDG_CACHE_HOME",
+] as const;
 
 const VARS = [
   "HOME",
@@ -38,6 +59,7 @@ const VARS = [
   "GITHUB_TOKEN",
   "GH_ENTERPRISE_TOKEN",
   "ANTHROPIC_API_KEY",
+  ...XDG,
 ];
 
 /** A fake that logs its call as JSON (and what `docker build` reads on stdin), then runs `extra`. */
@@ -73,7 +95,7 @@ export function machine(): Machine {
   const claude = fake(
     "claude",
     log,
-    'echo session >"$CLAUDE_CONFIG_DIR/session"\necho seen >"$HOME/.claude.json"\nmkdir -p .commons\nexit 0',
+    'echo session >"$CLAUDE_CONFIG_DIR/session"\necho seen >"$HOME/.claude.json"\nmkdir -p .commons\nexit "${FAKE_CLAUDE_EXIT:-0}"',
   );
   // Logged in only where the real login lives: the machine's own gh config.
   const gh = fake(
@@ -81,7 +103,12 @@ export function machine(): Machine {
     log,
     `[ "$1 $2" = "auth status" ] && [ -f "\${GH_CONFIG_DIR:-$HOME/.config/gh}/hosts.yml" ] && exit 0\nexit 1`,
   );
-  const docker = fake("docker", log, "exit 0");
+  // FAKE_DOCKER_BUILD_EXIT and FAKE_DOCKER_RUN_EXIT make a build or a run fail.
+  const docker = fake(
+    "docker",
+    log,
+    '[ "$1" = build ] && exit "${FAKE_DOCKER_BUILD_EXIT:-0}"\nexit "${FAKE_DOCKER_RUN_EXIT:-0}"',
+  );
   for (const [name, text] of [
     ["claude", claude],
     ["gh", gh],
@@ -100,8 +127,25 @@ export function machine(): Machine {
       HOME: home,
       TMPDIR: tmp,
       GIT_CONFIG_NOSYSTEM: "1",
+      XDG_CONFIG_HOME: join(home, ".config"),
+      XDG_DATA_HOME: join(home, ".local", "share"),
+      XDG_STATE_HOME: join(home, ".local", "state"),
+      XDG_CACHE_HOME: join(home, ".cache"),
     },
   };
+}
+
+/**
+ * Takes `tool` off the machine: its fake is removed and PATH becomes the fakes' folder alone, with
+ * links to the few system tools the script needs, so no real `claude` or `docker` can stand in.
+ */
+export function without(m: Machine, tool: "claude" | "docker"): void {
+  unlinkSync(join(m.bin, tool));
+  for (const name of ["dirname", "mktemp", "mkdir", "git", "id", "cat"]) {
+    const found = spawnSync("sh", ["-c", `command -v ${name}`], { encoding: "utf8" }).stdout.trim();
+    if (found) symlinkSync(found, join(m.bin, name));
+  }
+  m.env["PATH"] = m.bin;
 }
 
 /** Runs scripts/cleanroom on the machine with `args`, plus `env` on top of the machine's. */
