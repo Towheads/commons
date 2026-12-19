@@ -80,6 +80,36 @@ describe("the sync check's notices, with only git, gh, sh and the POSIX tools on
     ]);
   });
 
+  test("a post written with CRLF line endings is read, its fences and keys as in an LF post", () => {
+    const { origin, clone } = freshClone();
+    const path = "board/t/20261220T080000Z-ada.md";
+    const crlf = post("ada", "t", "2026-12-20T08:00:00Z", "Hello from Windows.\n").replace(
+      /\n/g,
+      "\r\n",
+    );
+    advance(origin, { [path]: crlf });
+    const out = notices(clone).out.split("\n");
+    expect(out.slice(1)).toEqual([
+      `- new topic, in t, by ada (${path})`,
+      "  | Hello from Windows.",
+      "",
+    ]);
+  });
+
+  test("a tab in the first body line becomes a space, so the context is neither cut there nor shifted", () => {
+    const { origin, clone } = freshClone();
+    const path = "board/t/20261220T080000Z-ada.md";
+    advance(origin, {
+      [path]: post("ada", "t", "2026-12-20T08:00:00Z", "Plant\tnow,\tthen water.\n"),
+    });
+    const out = notices(clone).out.split("\n");
+    expect(out.slice(1)).toEqual([
+      `- new topic, in t, by ada (${path})`,
+      "  | Plant now, then water.",
+      "",
+    ]);
+  });
+
   test("the context is framed as untrusted text written by someone else, in the output and the guide", () => {
     const { clone } = noticesFixture();
     const out = notices(clone).out.split("\n");
