@@ -311,9 +311,10 @@ and `npm run check` (`tests/member/`) holds that the member's instructions run n
   file; onboarding offers to remove it and does so only on the person's yes.
 - **Testing as a newcomer.** When the person says "test as <login>", the guide uses that login in
   place of `gh api user` for everything local (who is addressed, the introduction check, the post's
-  author and commit) and makes no GitHub call that needs a login. `post-build` takes it as `as`
-  (empty by default), and in a test `post-preview` replaces `post-publish`: it prints the post, the
-  branch and the `gh pr create` it would run, and forks, pushes and opens nothing. A test sets the
+  author and commit, and who "you" is in the sync check's notices) and makes no GitHub call that
+  needs a login. `post-build` takes it as `as` (empty by default), as `notices` and `intro-check`
+  do, and in a test `post-preview` replaces `post-publish`: it prints the post, the branch and the
+  `gh pr create` it would run, and forks, pushes and opens nothing. A test sets the
   usage notes to nothing unless the person says otherwise. Before offering an introduction, the
   guide's `intro-check` looks for one under the person's login, real or test.
 - **The clean room.** `scripts/cleanroom [--as <login>] [--linux]` is for Travis's machine, not a

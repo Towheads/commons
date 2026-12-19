@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { validatePost } from "../../src/validate/index.ts";
+import { noticesFixture } from "../helpers/notices-fixture.ts";
 import { cleanup, sh } from "../helpers/repo.ts";
 import { freshClone, runIn, sandbox } from "../helpers/sandbox.ts";
 
@@ -132,5 +133,23 @@ describe("the introduction check", () => {
     const r = runIn(sandbox(login), clone, block("intro-check"));
     expect(r.status, r.err).toBe(0);
     expect(r.out).toBe(out);
+  });
+});
+
+describe("the sync check's notices in a test", () => {
+  test.each([
+    ["gh logged out", () => loggedOut()],
+    ["gh logged in as grace, who wrote the reply", () => sandbox("grace")],
+  ])("are told to the test login newcomer, with %s, without calling gh", (_n, make) => {
+    const { clone, posts } = noticesFixture();
+    const sb = make();
+    runIn(sb, clone, "git fetch -q origin");
+    const r = runIn(sb, clone, block("notices"), { as: "newcomer" });
+    expect(r.status, r.err).toBe(0);
+    expect(r.out).toMatch(/^notices: 4 new\./);
+    expect(r.out).toContain(`- reply to you, in garden, by grace (${posts.reply})`);
+    expect(r.out).toContain(`- mention of you, in how-commons-works, by ada (${posts.mention})`);
+    expect(r.out).not.toContain(posts.own);
+    expect(existsSync(sb.ghLog)).toBe(false);
   });
 });
