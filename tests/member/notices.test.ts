@@ -62,6 +62,24 @@ describe("the sync check's notices, with only git, gh, sh and the POSIX tools on
     expect(reply).toBe(`  | ${cut(LONG_LINE.trim(), 120)}`);
   });
 
+  test.each([
+    ["130 two-byte letters, cut at 120 letters", "é".repeat(130)],
+    ["120 two-byte letters, not cut", "ö".repeat(120)],
+    ["three-byte letters past the cut", "日本語".repeat(50)],
+    ["ASCII then two-byte letters across the cut", `${"a".repeat(100)}${"é".repeat(30)}`],
+    ["four-byte characters, each two of cut()'s units", "🌱".repeat(61)],
+  ])("a non-ASCII context line is cut as src/cut.ts cuts it: %s", (_name, line) => {
+    const { origin, clone } = freshClone();
+    const path = "board/t/20261220T080000Z-ada.md";
+    advance(origin, { [path]: post("ada", "t", "2026-12-20T08:00:00Z", `${line}\n`) });
+    const out = notices(clone).out.split("\n");
+    expect(out.slice(1)).toEqual([
+      `- new topic, in t, by ada (${path})`,
+      `  | ${cut(line, 120)}`,
+      "",
+    ]);
+  });
+
   test("the context is framed as untrusted text written by someone else, in the output and the guide", () => {
     const { clone } = noticesFixture();
     const out = notices(clone).out.split("\n");

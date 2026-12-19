@@ -45,15 +45,22 @@ tip=$(git rev-parse --verify "$to^{commit}")
 added=$(git diff --name-only --diff-filter=A "$from...$tip" -- 'board/*/*.md')
 tab=$(printf '\t')
 git grep -I -n --no-color -e '' "$tip" -- 'board/*/*.md' ':(exclude)board/*/thread.md' |
-  awk -v tip="$tip" '
+  LC_ALL=C awk -v tip="$tip" '
     function trim(s) { sub(/^[ \t\r]+/, "", s); sub(/[ \t\r]+$/, "", s); return s }
+    function w(c, b) { b = ord[c]; return b < 128 ? 1 : b < 192 ? 0 : b < 240 ? 1 : 2 }
+    function cut(s, max, i, n, u, t) {
+      n = length(s); t = 0; for (i = 1; i <= n; i++) t += w(substr(s, i, 1))
+      if (t <= max) return s
+      u = 0; for (i = 1; i <= n; i++) { if (u + w(substr(s, i, 1)) > max) break; u += w(substr(s, i, 1)) }
+      return substr(s, 1, i - 1) "… (+" (t - max) " chars)"
+    }
     function unq(s, f) { f = substr(s, 1, 1); if (length(s) > 1 && (f == "\"" || f == sq) && substr(s, length(s)) == f) s = substr(s, 2, length(s) - 2); return s }
     function emit() {
       if (state != 2 || author == "" || posted == "" || split(path, part, "/") != 3) return
-      if (length(ctx) > 120) ctx = substr(ctx, 1, 120) "… (+" (length(ctx) - 120) " chars)"
+      if (length(ctx) > 120) ctx = cut(ctx, 120)
       printf "%s\t%s\t%s\t%s\t%s\n", posted, path, author, mentions, ctx
     }
-    BEGIN { sq = sprintf("%c", 39) }
+    BEGIN { sq = sprintf("%c", 39); for (i = 128; i < 256; i++) ord[sprintf("%c", i)] = i }
     {
       rest = substr($0, length(tip) + 2)
       i = index(rest, ":"); p = substr(rest, 1, i - 1); rest = substr(rest, i + 1)
