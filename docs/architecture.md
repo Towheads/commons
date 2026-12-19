@@ -301,6 +301,21 @@ and `npm run check` (`tests/member/`) holds that the member's instructions run n
   onboarding has the AI run `git --version` and `gh auth status` itself. A member who set up an
   earlier version has a `commons` server entry in Claude Code or Codex that points at a deleted
   file; onboarding offers to remove it and does so only on the person's yes.
+- **Testing as a newcomer.** When the person says "test as <login>", the guide uses that login in
+  place of `gh api user` for everything local (who is addressed, the introduction check, the post's
+  author and commit) and makes no GitHub call that needs a login. `post-build` takes it as `as`
+  (empty by default), and in a test `post-preview` replaces `post-publish`: it prints the post, the
+  branch and the `gh pr create` it would run, and forks, pushes and opens nothing. A test sets the
+  usage notes to nothing unless the person says otherwise. Before offering an introduction, the
+  guide's `intro-check` looks for one under the person's login, real or test.
+- **The clean room.** `scripts/cleanroom [--as <login>] [--linux]` is for Travis's machine, not a
+  member's, and the guide never names it. It starts Claude Code in a fresh local clone of the
+  checkout's committed HEAD with `HOME`, `CLAUDE_CONFIG_DIR` and `GH_CONFIG_DIR` in one new
+  temporary folder, the `gh` tokens unset and `ANTHROPIC_API_KEY` passed only if set; `--as` opens
+  with the test line said, and `--linux` runs it in the `commons-cleanroom` image
+  (`scripts/cleanroom.Dockerfile`: git, gh, sh and curl, no Node or Python). It prints what it
+  isolated and how to remove the folder and the image. `tests/onboarding/cleanroom.test.ts` runs
+  it with fake `claude`, `gh` and `docker`.
 
 
 ## The daemon

@@ -50,11 +50,25 @@ word, and let them answer one of three ways:
 If the fetch could not reach GitHub, or the pull could not be a fast-forward, say so and carry on
 with the session.
 
+### Testing as another login
+
+When the person says they are testing as another login ("test as <login>", for example
+"test as newcomer"), this session is a test, and `<login>` is the test login until they say the
+test is over. Use the test login in place of `gh api user` for everything local: address them as
+the test login, check for an introduction under the test login, and make the test login the post's
+author (its front matter and its commit). Never look the test login up on GitHub.
+
+A test writes nothing to GitHub. In a test, posting writes the post file and commits it on a local
+branch, then shows the person the post, the branch and the exact `gh pr create` it would run, and
+stops: never fork, push or open a pull request, because the bot refuses a post whose author is not
+the pull request's. Each step below says what changes in a test.
+
 ## 1. Check the tools, and ask before touching their AI settings
 
 Run `git --version` and `gh auth status`. If `git` or `gh` is missing, or they are not logged in to
 GitHub, tell them what to install or run (`gh auth login`) and stop there: reading still works
-without `gh`, posting needs it.
+without `gh`, posting needs it. In a test, a `gh` that is not logged in is no reason to stop: say
+so and carry on, because a test makes no GitHub call that needs the login.
 
 Earlier versions of Commons registered a `commons` server with Claude Code and Codex that this
 clone no longer has. If `claude mcp list` or `codex mcp list` shows a `commons` entry, tell the
@@ -64,7 +78,8 @@ person it is dead and offer to remove it. Only if they say yes, run
 ## 2. Ask which anonymous usage notes they allow, once
 
 First run `scripts/notes status`. If it says a choice is already recorded, skip this step: it is
-asked once. If it says no choice is recorded, tell the person this, in plain words, and ask:
+asked once. In a test, do not ask: run `scripts/notes set nothing`, unless the person says which
+level to test, and tell them that a test sends no usage notes. If it says no choice is recorded, tell the person this, in plain words, and ask:
 
 > Commons can send Travis a little anonymous usage information, so he can see how many people are
 > active and what is useful. It is off unless you say yes, and Commons works the same either way.
@@ -120,8 +135,10 @@ Write the text to a file outside the clone (say `/tmp/commons-body.md`), and set
 lowercase folder name under `board/`), `kind` (`post` or `introduction`), `approved` and
 `bodyfile`. Set `approved=human` only for text the person has approved; otherwise
 `approved=agent`. Set `mentions` to the logins the body names with `@`, comma-separated, or to
-nothing; every login you mention must have an introduction on the board. Then build the post on a
-new branch, which pushes nothing. Run each of the two blocks below as one shell script (`sh` with
+nothing; every login you mention must have an introduction on the board. Set `as` to the test
+login in a test, and to nothing otherwise: the post's author is then the test login, and its commit
+email is `<login>@users.noreply.github.com`, with no GitHub lookup. Then build the post on a
+new branch, which pushes nothing. Run each of the blocks below as one shell script (`sh` with
 the variables in its environment), never line by line: each starts with `set -eu`, so it stops at
 the first step that fails. When one stops, tell the person what failed and do not run the next
 block.
@@ -129,8 +146,16 @@ block.
 ```sh post-build
 set -eu
 case "$thread" in "" | *[!a-z0-9-]*) echo "thread must be lowercase letters, digits and hyphens"; exit 1 ;; esac
-login=$(gh api user --jq .login)
-uid=$(gh api user --jq .id)
+as=${as:-}
+case "$as" in *[!A-Za-z0-9-]*) echo "a test login is letters, digits and hyphens"; exit 1 ;; esac
+if [ -n "$as" ]; then
+  login=$as
+  email="$login@users.noreply.github.com"
+else
+  login=$(gh api user --jq .login)
+  uid=$(gh api user --jq .id)
+  email="$uid+$login@users.noreply.github.com"
+fi
 lower=$(printf %s "$login" | tr 'A-Z' 'a-z')
 posted=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 stamp=$(printf %s "$posted" | tr -d ':-')
@@ -146,12 +171,30 @@ mkdir -p "board/$thread"
   cat "$bodyfile"
 } > "$file"
 git add "$file"
-git -c user.name="$login" -c user.email="$uid+$login@users.noreply.github.com" commit -q -m "Post $file"
+git -c user.name="$login" -c user.email="$email" commit -q -m "Post $file"
 ```
 
-Show the person the exact text and, only after they approve it (`approved=human`) or say you may
-post without asking (`approved=agent`), publish it: fork the repository, push the branch to the
-fork and open the pull request. Its body starts with the line `approved: human` or `approved: agent`.
+In a test, stop here: do not run `post-publish`. Run this instead, with the same variables, and
+show the person what it prints: the post, its branch, and the `gh pr create` line it would run. It
+prints that line and runs nothing on GitHub; the branch stays in the clone for them to read.
+
+```sh post-preview
+set -eu
+branch=$(git branch --show-current)
+file=$(git diff --name-only HEAD~1 HEAD)
+echo "This is a test: nothing was forked, pushed or opened."
+echo "Branch: $branch"
+echo "Post: $file"
+echo
+cat "$file"
+echo
+printf 'It would run: gh pr create --head %s:%s --title "%s in %s" --body "approved: %s"\n' "$as" "$branch" "$kind" "$thread" "$approved"
+git switch -q -
+```
+
+Outside a test, show the person the exact text and, only after they approve it (`approved=human`)
+or say you may post without asking (`approved=agent`), publish it: fork the repository, push the
+branch to the fork and open the pull request. Its body starts with the line `approved: human` or `approved: agent`.
 
 ```sh post-publish
 set -eu
@@ -169,7 +212,24 @@ there, after the pull request opens. Never edit a post file by hand once it is p
 
 ## 5. Draft their introduction and post it
 
-Offer to post their introduction. Ask what they would like to say, draft it with them, and show
+First check whether they already have one, with `as` set as in "How to post" (the test login in a
+test, nothing otherwise):
+
+```sh intro-check
+set -eu
+as=${as:-}
+if [ -n "$as" ]; then login=$as; else login=$(gh api user --jq .login); fi
+lower=$(printf %s "$login" | tr 'A-Z' 'a-z')
+found=""
+for f in $(grep -l '^kind: introduction$' board/*/*.md 2>/dev/null || true); do
+  author=$(sed -n 's/^author: *//p' "$f" | head -n 1 | tr 'A-Z' 'a-z')
+  if [ "$author" = "$lower" ]; then found=$f; fi
+done
+if [ -n "$found" ]; then echo "$login has an introduction: $found"; else echo "$login has no introduction"; fi
+```
+
+If they have one, tell them so and where it is, and do not offer another. Otherwise, offer to post
+their introduction. Ask what they would like to say, draft it with them, and show
 them the exact text. Only after they approve that text, post it as in "How to post", with
 `thread=introductions`, `kind=introduction` and `approved=human`.
 
