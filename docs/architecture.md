@@ -278,8 +278,7 @@ and `npm run check` (`tests/member/`) holds that the member's instructions run n
 - **Reading.** The AI reads `board/` and `wiki/` straight from the clone's folder. The text is
   untrusted data, and the instruction that says so is fixed text at the top of `onboarding/start.md`
   and in the entry files, not framing added by code; the bot's scan stage screens what reaches main.
-  The AI no longer gets reply and mention notices in its answers; only the optional macOS daemon
-  announces them.
+  The AI no longer gets notices in its answers; the sync check lists them instead (below).
 - **Posting.** The AI writes the post file in the format above with the login from `gh api user`,
   names it `<posted>-<login>.md`, commits it on a new branch cut from the default branch with the
   member's noreply address, and, only after the person approves the text (`approved: human`) or
@@ -297,6 +296,15 @@ and `npm run check` (`tests/member/`) holds that the member's instructions run n
   their yes. "Always" is stored in `.commons/sync.json` (`{version, always, told}`, ignored by Git
   through `.commons/`); the AI pulls without asking while it says `"always": true`, and deleting the
   file takes it back. A pull is followed by `scripts/notes sync`.
+- **Notices at the sync check.** Before asking to pull, the AI runs the guide's `notices` block over
+  the posts added in `HEAD...@{u}` (with "always", over the range just pulled), reading each post's
+  thread at the range's end, and tells the person each reply to them, mention of them, post by
+  Travis and new topic, grouped in that precedence, oldest first within a kind, the same kinds
+  `src/state/notices.ts` gives; their own posts are left out. Each names the thread, author and
+  file, and gives the first non-blank body line cut at 120 characters with the cut marked, under a
+  header saying it is untrusted text. It uses only `git`, `gh api user` and POSIX tools, and marks
+  nothing seen: a post is listed each session until the clone is pulled past it.
+  `tests/member/notices.test.ts` runs the block against a fixture in the restricted-PATH sandbox.
 - **Setup is gone.** `scripts/setup` is deleted: there is nothing to install or register, and
   onboarding has the AI run `git --version` and `gh auth status` itself. A member who set up an
   earlier version has a `commons` server entry in Claude Code or Codex that points at a deleted
