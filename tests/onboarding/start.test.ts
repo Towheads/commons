@@ -107,4 +107,63 @@ describe("onboarding/start.md", () => {
     expect(guide).toMatch(/git pull --ff-only\n\s*scripts\/notes sync/);
     expect(guide).toContain("scripts/notes read <topic-or-thread>");
   });
+
+  /** The guide's prose on one line, so a rule may wrap anywhere. */
+  const flat = guide.replace(/\s+/g, " ");
+  const test_ = (
+    guide.match(/### Testing as another login\n[\s\S]*?(?=\n## 1\.)/)?.[0] ?? ""
+  ).replace(/\s+/g, " ");
+
+  test("a person testing as another login is addressed as it, checked for an introduction under it, and is the post's author, in place of gh api user", () => {
+    for (const fact of [
+      '("test as <login>", for example "test as newcomer")',
+      "Use the test login in place of `gh api user` for everything local:",
+      "address them as the test login,",
+      "check for an introduction under the test login,",
+      "make the test login the post's author (its front matter and its commit)",
+      "Never look the test login up on GitHub.",
+    ]) {
+      expect(test_).toContain(fact);
+    }
+    // The test login reaches the blocks that check for an introduction and build the post.
+    expect(flat).toContain("Set `as` to the test login in a test, and to nothing otherwise");
+    expect(guide).toMatch(/```sh intro-check\n[\s\S]*?if \[ -n "\$as" \]; then login=\$as;/);
+    expect(guide).toMatch(/```sh post-build\n[\s\S]*?if \[ -n "\$as" \]; then\n {2}login=\$as\n/);
+  });
+
+  test("in a test the post is committed on a local branch and shown with the gh pr create it would run, and the AI never forks, pushes or opens a pull request", () => {
+    for (const fact of [
+      "A test writes nothing to GitHub.",
+      "In a test, posting writes the post file and commits it on a local branch, then shows the person the post, the branch and the exact `gh pr create` it would run, and stops: never fork, push or open a pull request",
+    ]) {
+      expect(test_).toContain(fact);
+    }
+    expect(flat).toContain("In a test, stop here: do not run `post-publish`. Run this instead,");
+    expect(flat).toContain("the post, its branch, and the `gh pr create` line it would run");
+    const at = (s: string) => guide.indexOf(s);
+    expect(at("```sh post-build")).toBeLessThan(at("```sh post-preview"));
+    expect(at("```sh post-preview")).toBeLessThan(at("```sh post-publish"));
+  });
+
+  test("in a test, a logged-out gh does not stop step 1, and step 2 sets the notes to nothing unless the person says otherwise", () => {
+    const step1 = (guide.match(/## 1\.[\s\S]*?(?=\n## 2\.)/)?.[0] ?? "").replace(/\s+/g, " ");
+    expect(step1).toContain(
+      "In a test, a `gh` that is not logged in is no reason to stop: say so and carry on",
+    );
+    const step2 = (guide.match(/## 2\.[\s\S]*?(?=\n## 3\.)/)?.[0] ?? "").replace(/\s+/g, " ");
+    expect(step2).toContain(
+      "In a test, do not ask: run `scripts/notes set nothing`, unless the person says which level to test",
+    );
+  });
+
+  test("step 5 checks for an existing introduction before offering one", () => {
+    const step5 = (guide.match(/## 5\.[\s\S]*?(?=\n## 6\.)/)?.[0] ?? "").replace(/\s+/g, " ");
+    expect(step5).toMatch(/^## 5\. [^`]*First check whether they already have one/);
+    expect(step5.indexOf("```sh intro-check")).toBeLessThan(
+      step5.indexOf("offer to post their introduction"),
+    );
+    expect(step5).toContain(
+      "If they have one, tell them so and where it is, and do not offer another.",
+    );
+  });
 });

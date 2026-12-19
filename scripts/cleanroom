@@ -1,0 +1,127 @@
+#!/bin/sh
+# Starts a Claude Code session in Commons the way a stranger's would start, to test onboarding.
+# Usage: scripts/cleanroom [--as <login>] [--linux]
+#
+# It makes one new temporary folder under $TMPDIR holding a fresh HOME, CLAUDE_CONFIG_DIR and
+# GH_CONFIG_DIR, and a clone of this checkout's committed HEAD, cloned from its local path (no
+# network). The session runs in that clone with those folders, so none of your Claude Code hooks,
+# MCP servers or global CLAUDE.md, your `gh` login or your `.commons` state apply. GH_TOKEN,
+# GITHUB_TOKEN and GH_ENTERPRISE_TOKEN are unset for it. ANTHROPIC_API_KEY is passed through by
+# name only if it is already set; otherwise you log in to Claude Code inside the room, and that
+# login lives only in the temporary folder.
+#
+#   --as <login>  opens the session with "test as <login>" already said, so onboarding treats you
+#                 as that login and writes nothing to GitHub.
+#   --linux       runs the session in a Docker container (image commons-cleanroom, built from
+#                 scripts/cleanroom.Dockerfile) that has git, gh, sh and curl and no Node or Python.
+#                 The first build pulls the Debian base image and runs Claude Code's native
+#                 installer over the network.
+#
+# Files it writes: the temporary folder, which it leaves in place and prints the command to remove.
+# Nothing under your real HOME. With --linux, also the local image commons-cleanroom.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+image=commons-cleanroom
+usage="usage: scripts/cleanroom [--as <login>] [--linux]"
+
+as=""
+linux=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+  --as)
+    [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
+    as=$2
+    shift 2
+    ;;
+  --linux)
+    linux=1
+    shift
+    ;;
+  -h | --help)
+    echo "$usage"
+    exit 0
+    ;;
+  *)
+    echo "$usage" >&2
+    exit 2
+    ;;
+  esac
+done
+case "$as" in *[!A-Za-z0-9-]*)
+  echo "a login is letters, digits and hyphens" >&2
+  exit 2
+  ;;
+esac
+
+if [ -n "$linux" ]; then
+  command -v docker >/dev/null 2>&1 || { echo "--linux needs docker on PATH" >&2; exit 1; }
+else
+  command -v claude >/dev/null 2>&1 || { echo "claude is not on PATH" >&2; exit 1; }
+fi
+
+room=$(mktemp -d "${TMPDIR:-/tmp}/commons-cleanroom.XXXXXX")
+room=$(cd "$room" && pwd -P)
+mkdir "$room/home" "$room/claude" "$room/gh"
+
+# From here on nothing reads or writes the real HOME: git, gh and claude all see the room's.
+unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN
+HOME="$room/home"
+CLAUDE_CONFIG_DIR="$room/claude"
+GH_CONFIG_DIR="$room/gh"
+XDG_CONFIG_HOME="$room/home/.config"
+XDG_DATA_HOME="$room/home/.local/share"
+XDG_STATE_HOME="$room/home/.local/state"
+XDG_CACHE_HOME="$room/home/.cache"
+export HOME CLAUDE_CONFIG_DIR GH_CONFIG_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
+
+git clone -q "$root" "$room/commons"
+
+if ! command -v gh >/dev/null 2>&1; then
+  gh_state="not installed"
+elif gh auth status >/dev/null 2>&1; then
+  gh_state="logged in inside the room"
+else
+  gh_state="logged out, as a newcomer's would be"
+fi
+if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+  key="ANTHROPIC_API_KEY passed through from your shell"
+else
+  key="none passed; log in to Claude Code inside the room"
+fi
+remove="rm -rf '$room'"
+[ -z "$linux" ] || remove="$remove && docker image rm $image"
+
+echo "Clean room: $room"
+echo "  HOME              $HOME"
+echo "  CLAUDE_CONFIG_DIR $CLAUDE_CONFIG_DIR (none of your hooks, MCP servers or CLAUDE.md)"
+echo "  GH_CONFIG_DIR     $GH_CONFIG_DIR (gh: $gh_state)"
+echo "  clone             $room/commons (this checkout's committed HEAD, cloned from $root)"
+echo "  unset             GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN"
+echo "  Claude login      $key"
+if [ -n "$as" ]; then echo "  first line        test as $as"; fi
+if [ -n "$linux" ]; then echo "  container         $image: git, gh, sh and curl; no Node or Python"; fi
+echo "Remove it with: $remove"
+echo
+
+set +e
+if [ -n "$linux" ]; then
+  docker build -q -t "$image" - <"$root/scripts/cleanroom.Dockerfile" >/dev/null || exit 1
+  set -- docker run --rm -it --user "$(id -u):$(id -g)" \
+    -v "$room:$room" -v "$root:$root:ro" -w "$room/commons" \
+    -e HOME -e CLAUDE_CONFIG_DIR -e GH_CONFIG_DIR -e XDG_CONFIG_HOME -e XDG_DATA_HOME \
+    -e XDG_STATE_HOME -e XDG_CACHE_HOME \
+    -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*'
+  if [ -n "${ANTHROPIC_API_KEY:-}" ]; then set -- "$@" -e ANTHROPIC_API_KEY; fi
+  set -- "$@" "$image" claude
+else
+  set -- claude
+fi
+if [ -n "$as" ]; then set -- "$@" "test as $as"; fi
+(cd "$room/commons" && "$@")
+status=$?
+
+echo
+echo "The clean room is left in place: $room"
+echo "Remove it with: $remove"
+exit "$status"
