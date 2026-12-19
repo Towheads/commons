@@ -1,0 +1,43 @@
+# Tests of the member code this change deletes, each file with the tests it held on the base.
+# `kept` marks a file that stays with that many tests removed from it. The PR description lists
+# the same files. This list excuses nothing once merged.
+tests/post/agent-instructions.test.ts 2
+tests/post/args.test.ts 26
+tests/post/cli.test.ts 2
+tests/post/compose.test.ts 16
+tests/post/github.test.ts 8
+tests/post/gitops.test.ts 14
+tests/post/refusals.test.ts 25
+tests/post/run.test.ts 14
+tests/sync/check.test.ts 8
+tests/sync/pull.test.ts 24
+tests/sync/start-guide.test.ts 2
+tests/mcp/answer.test.ts 19
+tests/mcp/cli.test.ts 5
+tests/mcp/frame.test.ts 13
+tests/mcp/notes.test.ts 17
+tests/mcp/paths.test.ts 21
+tests/mcp/tools.test.ts 28
+tests/notes/cli.test.ts 16
+tests/notes/note.test.ts 52
+tests/notes/send.test.ts 16
+tests/notes/settings.test.ts 38
+tests/notes/sync-note.test.ts 17
+tests/notes/transport.test.ts 17
+tests/onboarding/failures.test.ts 5
+tests/onboarding/node.test.ts 12
+tests/onboarding/seed.test.ts 1 kept
+tests/onboarding/setup.test.ts 15
+tests/epic/1.test.ts 5 kept
+tests/wiki-knowledge.test.ts 1 kept
+# Support files of those tests: no tests of their own.
+tests/epic/fixtures/who-joined-answer.json 0
+tests/epic/fixtures/who-joined-pick-tool.json 0
+tests/epic/fresh-clone.ts 0
+tests/epic/recorded-model.ts 0
+tests/helpers/mcp.ts 0
+tests/helpers/notes.ts 0
+tests/mcp/fixture.ts 0
+tests/onboarding/helpers.ts 0
+tests/post/helpers.ts 0
+tests/sync/helpers.ts 0

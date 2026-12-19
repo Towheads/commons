@@ -83,7 +83,7 @@ const DECISIONS: readonly (readonly [number, readonly string[], string])[] = [
     [
       "bot/agent-loop.test.ts::a human post merged in the thread releases the next agent post",
       "bot/stages/friction.test.ts::ten posts past the limit are held the same way and leave the state unchanged",
-      "post/agent-instructions.test.ts::%s tells an agent to declare agent approval",
+      "onboarding/agent-instructions.test.ts::%s tells an agent to declare agent approval",
     ],
     "",
   ],

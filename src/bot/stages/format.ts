@@ -5,6 +5,7 @@ import { frontMatter } from "../../validate/frontmatter.ts";
 import { validatePost } from "../../validate/post.ts";
 import { UNREADABLE } from "../../validate/types.ts";
 import type { PullContext, Stage, StageResult } from "../types.ts";
+import { checkIntroduction } from "./format-introduction.ts";
 import { checkMentions } from "./format-mentions.ts";
 import { shapeOf } from "./format-shape.ts";
 import { ownerOf } from "./owner.ts";
@@ -43,8 +44,9 @@ async function checkFormat(
 }
 
 /**
- * Format, identity and mentions: one new post, valid by the checker the script uses, written under
- * the pull request author's own login, mentioning only members who have introduced themselves.
+ * Format, identity and mentions: one new post, valid by the checker, with a body, written under
+ * the pull request author's own login, an introduction only if the login has none, mentioning only
+ * members who have introduced themselves.
  * The first failure decides.
  */
 export const format: Stage = async (ctx) => {
@@ -61,6 +63,7 @@ export const format: Stage = async (ctx) => {
     return reject(`the pull request is by ${ctx.author} but the post's author is ${author}`);
   }
   return (
+    (await checkIntroduction(text, ctx.repo)) ??
     (await checkMentions(text, ctx.repo)) ?? {
       outcome: "pass",
       reason: `${path} is well formed, by its author, with introduced mentions`,

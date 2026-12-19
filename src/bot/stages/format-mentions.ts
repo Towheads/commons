@@ -12,7 +12,7 @@ export function bodyLogins(body: string): Set<string> {
 }
 
 /** The lower-cased authors of the merged introductions on main. A post that does not parse counts for no one. */
-async function introduced(repo: RepoReader): Promise<Set<string>> {
+export async function introduced(repo: RepoReader): Promise<Set<string>> {
   const authors = new Set<string>();
   for (const entry of await repo.mainBoard()) {
     if (!POST_PATH.test(entry.path)) continue;

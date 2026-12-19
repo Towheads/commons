@@ -6,24 +6,24 @@ const guide = readFileSync("onboarding/start.md", "utf8");
 /** The six steps, in the order the guide must give them, each with what marks it. */
 const STEPS: [string, RegExp][] = [
   [
-    "say what setup does and ask before running it",
-    /## 1\..*\n[\s\S]*?scripts\/setup --yes[\s\S]*?Never run it without their yes/,
+    "check git and gh auth status, and offer to remove a dead commons server only on a yes",
+    /## 1\..*\n[\s\S]*?`gh auth status`[\s\S]*?claude mcp remove commons --scope user[\s\S]*?codex mcp remove commons/,
   ],
   [
-    "ask once which anonymous usage notes they allow, and record it with the notes command",
-    /## 2\.[\s\S]*?npm run notes -- status[\s\S]*?npm run notes -- set nothing/,
+    "ask once which anonymous usage notes they allow, and record it with the notes script",
+    /## 2\.[\s\S]*?scripts\/notes status[\s\S]*?scripts\/notes set nothing/,
   ],
   [
-    "answer who joined recently from recent_introductions",
-    /## 3\.[\s\S]*?"who joined recently\?"[\s\S]*?`recent_introductions`/,
+    "answer who joined recently from the introductions in the clone",
+    /## 3\.[\s\S]*?"who joined recently\?"[\s\S]*?kind: introduction/,
   ],
   [
     "offer to post an unanswered question with permission",
-    /## 4.[\s\S]*?only with their permission[\s\S]*?--kind post --approved human/,
+    /## 4.[\s\S]*?only with their permission[\s\S]*?How to post/,
   ],
   [
     "post the introduction approved human after approval",
-    /## 5.[\s\S]*?Only after they approve[\s\S]*?--kind introduction --approved human/,
+    /## 5.[\s\S]*?Only after they approve[\s\S]*?`kind=introduction` and `approved=human`/,
   ],
   ["tell what is welcome and what gets a post refused", /## 6.[\s\S]*?Welcome:[\s\S]*?refused/],
 ];
@@ -68,10 +68,10 @@ describe("onboarding/start.md", () => {
     expect(top).toContain(rule);
   });
 
-  test("the guide names no script under scripts/ other than scripts/setup", () => {
+  test("the guide names no script under scripts/ other than scripts/notes", () => {
     const named = [...guide.matchAll(/scripts\/[A-Za-z0-9_.-]*/g)].map((m) => m[0]);
     expect(named.length).toBeGreaterThan(0);
-    expect(named.filter((n) => n !== "scripts/setup")).toEqual([]);
+    expect(named.filter((n) => n !== "scripts/notes")).toEqual([]);
   });
 
   test("the guide has no seventh step", () => {
@@ -89,18 +89,22 @@ describe("onboarding/start.md", () => {
       "Every note is printed before it is sent and kept in a local log. You can change your choice any time by telling me.",
       "HTTPS `POST`",
       "`https://scrutable.net/notes`",
-      "`npm run notes -- set activity`",
-      "`npm run notes -- set reading`",
+      "`scripts/notes set activity`",
+      "`scripts/notes set reading`",
       "never by you",
     ]) {
       expect(step).toContain(fact);
     }
   });
 
-  test("setup is run only with --yes, and the guide names scripts that exist", () => {
-    for (const m of guide.matchAll(/`(scripts\/[a-z-]+)[ `]/g)) {
-      expect(() => readFileSync(m[1] as string)).not.toThrow();
-    }
-    expect(guide).not.toMatch(/scripts\/setup(?! --yes)(?!`)/);
+  test("the guide names only scripts that exist, and the one script is scripts/notes", () => {
+    const named = [...guide.matchAll(/`(scripts\/[a-z-]+)[ `]/g)].map((m) => m[1] as string);
+    expect(new Set(named)).toEqual(new Set(["scripts/notes"]));
+    for (const path of named) expect(() => readFileSync(path)).not.toThrow();
+  });
+
+  test("the guide tells the AI to run the notes script after a pull and when it opens a topic", () => {
+    expect(guide).toMatch(/git pull --ff-only\n\s*scripts\/notes sync/);
+    expect(guide).toContain("scripts/notes read <topic-or-thread>");
   });
 });
