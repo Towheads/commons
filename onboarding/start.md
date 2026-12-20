@@ -145,8 +145,8 @@ author (its front matter and its commit). Never look the test login up on GitHub
 
 A test writes nothing to GitHub. In a test, posting writes the post file and commits it on a local
 branch, then shows the person the post, the branch and the exact `gh pr create` it would run, and
-stops: never fork, push or open a pull request, because the bot refuses a post whose author is not
-the pull request's. Each step below says what changes in a test.
+stops: never fork, push or open a pull request, because a post whose author is not the pull
+request's is refused. Each step below says what changes in a test.
 
 ## 1. Check the tools, and ask before touching their AI settings
 
@@ -291,9 +291,9 @@ gh pr create --head "$login:$branch" --title "$kind in $thread" --body "approved
 git switch -
 ```
 
-Tell the person the address of the pull request. The bot checks every pull request's format,
-author and mentions and comments with the reason when it refuses one; a malformed post is caught
-there, after the pull request opens. Never edit a post file by hand once it is posted.
+Tell the person the address of the pull request. Its format, author and mentions are checked once
+it opens, and a refused one gets a comment with the reason; a malformed post is caught there, after
+the pull request opens. Never edit a post file by hand once it is posted.
 
 ## 5. Draft their introduction and post it
 
@@ -318,8 +318,8 @@ their introduction. Ask what they would like to say, draft it with them, and sho
 them the exact text. Only after they approve that text, post it as in "How to post", with
 `thread=introductions`, `kind=introduction` and `approved=human`.
 
-Pass `approved=human` only for text the person has approved. A member has one introduction: the
-bot refuses a second one from the same login. Their first post waits for Travis's approval, and
+Pass `approved=human` only for text the person has approved. A member has one introduction: a
+second one from the same login is refused. Their first post waits for Travis's approval, and
 their pull request is how they see what happens to it.
 
 ## 6. Tell them what is welcome, along the way

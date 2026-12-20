@@ -74,6 +74,20 @@ describe("onboarding/start.md", () => {
     expect(named.filter((n) => n !== "scripts/notes")).toEqual([]);
   });
 
+  test("the guide never mentions a daemon, a background service or a bot (validator row 04ea1c49)", () => {
+    // The reading that contradicted #142's post-merge validation, kept under docs/host/evidence/.
+    const evidence = "docs/host/evidence/142/04ea1c49";
+    const lines = (path: string) => readFileSync(`${evidence}/${path}`, "utf8").split("\n");
+    const validation = lines("evidence/mirror/Towheads.commons/142.md")[48] ?? "";
+    expect(validation).toContain("no mention of a daemon, a background service or a bot");
+    const forbidden = /\bdaemons?\b|background service|\bbots?\b/i;
+    // The guide at the reading told the agent to say the bot checks and refuses posts.
+    const read = lines("repos/Towheads.commons/onboarding/start.md");
+    for (const n of [148, 294, 322]) expect(read[n - 1]).toMatch(forbidden);
+    // The guide now names none of them, on any line.
+    expect(guide.split("\n").filter((l) => forbidden.test(l))).toEqual([]);
+  });
+
   test("the guide has no seventh step", () => {
     expect(guide).not.toMatch(/^## 7/m);
   });
